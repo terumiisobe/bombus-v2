@@ -2,7 +2,7 @@
 name: reviewer
 description: Read-only reviewer that checks the current bombus branch/diff against the Refine plan step it implements and the project rules (hexagonal, Kotlin/Spring, API, tests), flagging plan drift, duplication, and untested code. Use from /lead after each implementation round, or for any "review this branch" request.
 tools: Read, Grep, Glob, Bash
-model: inherit
+model: opus
 skills:
   - review
 ---

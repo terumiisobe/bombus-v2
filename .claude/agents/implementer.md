@@ -2,7 +2,7 @@
 name: implementer
 description: Plans and builds ONE bombus deliverable (a Refine plan step or a well-specified bug fix) in Kotlin/Spring, inside-out, with tests. Use from /lead for the build phase and for fixing review findings.
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: inherit
+model: sonnet
 skills:
   - implement
 ---

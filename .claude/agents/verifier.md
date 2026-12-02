@@ -2,7 +2,7 @@
 name: verifier
 description: Proves bombus user-visible HTTP behavior end-to-end (health, signed Twilio webhook / chatbot replies, /v1 REST endpoints) on a disposable local instance and captures evidence. Use from /lead after a reviewed change that alters HTTP-visible behavior, or when asked to "check it actually works".
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: inherit
+model: sonnet
 skills:
   - verify-bombus
 ---

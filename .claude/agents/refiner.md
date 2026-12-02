@@ -2,7 +2,7 @@
 name: refiner
 description: Turns a bombus feature request plus the human's answers into a dependency-ordered, inside-out planning document under docs/planning/. Use from /lead after clarifying questions are answered; it does not write production code.
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: inherit
+model: opus
 skills:
   - refine
 ---
