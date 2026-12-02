@@ -1,6 +1,6 @@
 # Bombus verification map
 
-This directory is the maintained source for verifying the user-facing HTTP behavior of bombus (WhatsApp Twilio webhook + health). Read this index before driving the app, then use the matching feature file as the recipe.
+This directory is the maintained source for verifying the user-facing HTTP behavior of bombus (WhatsApp Twilio webhook + health + the meliponário map API). Read this index before driving the app, then use the matching feature file as the recipe.
 
 ## Baseline preconditions
 
@@ -48,3 +48,6 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Webhook linked help](./webhook-linked-help.md) covers a seeded active WhatsApp user receiving help or agent fallback reply.
 - [Webhook linked count](./webhook-linked-count.md) covers counting colmeias for a seeded user via the tool-calling agent (needs working OpenAI or an `OPENAI_BASE_URL` stub).
 - [Webhook linked colmeia CRUD](./webhook-linked-colmeia-crud.md) covers detail/history/`sample_colmeias`, create (null-code confirm), visit-status, soft-exit (`perdida`/`vendida`), and hard-delete only for erro de cadastro (seeded linked user).
+- [Meliponário map](./meliponario-map.md) covers `GET /v1/meliponarios/{id}` (member vs non-member, address, removed disposed hives omitted, CORS preflight) via the interim `X-User-Id` header.
+- [Webhook location pin](./webhook-location-pin.md) covers a WhatsApp location pin (`Latitude`/`Longitude` form fields) recorded on a hive via `record_colmeia_location` (stubbed OpenAI).
+- [Webhook colmeia code release](./webhook-colmeia-code-release.md) covers code hold for pinned `perdida`/`vendida` hives and `release_colmeia_code` (stubbed OpenAI).

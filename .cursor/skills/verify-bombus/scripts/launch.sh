@@ -54,9 +54,17 @@ COMPOSE_FILE="${REPO_ROOT}/docker/docker-compose.yml"
 STARTED_COMPOSE=0
 
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  echo "Starting Postgres via docker compose (host port ${POSTGRES_PORT})..."
-  POSTGRES_PORT="$POSTGRES_PORT" docker compose -f "$COMPOSE_FILE" up -d
-  STARTED_COMPOSE=1
+  # Only own (and later tear down) the container if it was not already running.
+  if docker ps --filter name=^bombus-postgres$ --format '{{.Names}}' | grep -q '^bombus-postgres$'; then
+    echo "bombus-postgres already running; reusing it (cleanup will leave it up)."
+    POSTGRES_PORT="$POSTGRES_PORT" docker compose -f "$COMPOSE_FILE" up -d
+  else
+    echo "Starting Postgres via docker compose (host port ${POSTGRES_PORT})..."
+    # Marker first, so cleanup can find it even if launch dies before meta.env is written.
+    echo 1 >"${RUN_DIR}/started_compose"
+    POSTGRES_PORT="$POSTGRES_PORT" docker compose -f "$COMPOSE_FILE" up -d
+    STARTED_COMPOSE=1
+  fi
   for _ in $(seq 1 60); do
     if docker exec bombus-postgres pg_isready -U "${POSTGRES_USER:-bombus_usr}" -d "${POSTGRES_DB:-bombus}" >/dev/null 2>&1; then
       break

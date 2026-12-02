@@ -52,6 +52,17 @@ def completion(body):
         tool_payloads = [m.get("content", "") for m in messages if m.get("role") == "tool"]
         last = tool_payloads[-1] if tool_payloads else "{}"
         message = {"role": "assistant", "content": f"Ok. Resultado da ferramenta: {last[:400]}"}
+    elif any(k in text for k in ("liberar codigo", "liberar código", "liberar o codigo", "liberar o código", "libere o codigo", "libere o código", "codigo liberado", "código liberado")):
+        # release_colmeia_code (#36). Checked before perdida/vendida keywords because the text
+        # usually names the disposed status. Without "confirmo" the executor answers
+        # confirmation_required; with it, the stub sends confirmed=true.
+        args = {"code": code_from_text(text, 1)}
+        if "confirmo" in text or "confirmado" in text:
+            args["confirmed"] = True
+        message = {"role": "assistant", "content": None, "tool_calls": [tool_call("release_colmeia_code", args)]}
+    elif any(k in text for k in ("vocabulario", "vocabulário", "quais especies", "quais espécies", "quais status")):
+        # list_vocabulary takes no arguments; must precede the generic "quais" sample branch.
+        message = {"role": "assistant", "content": None, "tool_calls": [tool_call("list_vocabulary", {})]}
     elif any(k in text for k in ("historico", "histórico", "visitas da", "visitas da colmeia")):
         message = {
             "role": "assistant",
@@ -157,7 +168,7 @@ def completion(body):
             "role": "assistant",
             "content": (
                 "Posso contar, detalhar, ver histórico, cadastrar, registrar visita de status, "
-                "marcar perdida/vendida ou excluir só por erro de cadastro."
+                "marcar perdida/vendida, registrar localização (pin), liberar código ou excluir só por erro de cadastro."
             ),
         }
     return {

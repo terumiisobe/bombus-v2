@@ -35,6 +35,7 @@ docker exec bombus-postgres psql -U bombus_usr -d bombus -c \
 - Env from `meta.env` exported (`BASE_URL`, `TWILIO_*`).
 
 - **Ask for help / trigger fallback.** Run `.cursor/skills/verify-bombus/scripts/post-webhook.sh --from '+15550001234' --body 'ajuda' --out .cursor/skills/verify-bombus/artifacts/webhook-linked-help/response.xml --headers .cursor/skills/verify-bombus/artifacts/webhook-linked-help/headers.txt`. Observable: HTTP `200`; TwiML `<Message>` is non-empty pt-BR. With a disposable OpenAI key against the real API (no stub), expect `ChatbotAgentProperties.fallbackReply`: detalhar / histórico de visitas / cadastrar / registrar visita / perdida ou vendida / excluir / contar — **not** `listar` and **not** the phrase `erro de cadastro`. With `openai-stub.py`, expect the stub’s help blurb instead (still non-empty pt-BR; not a fallback proof).
+- **Vocabulary tool (stub only).** With `openai-stub.py` as `OPENAI_BASE_URL`, run `post-webhook.sh --from '+15550001234' --body 'quais espécies existem'`. Observable: `HTTP 200`; TwiML echoes the `list_vocabulary` result (species and status names such as `Jataí`, `estavel`). Not a proof with a real model or fallback.
 - **Confirm session.** Query `sessao_chat` joined to `usuario_whatsapp` for `+15550001234` — expect a row with recent `last_message_at`.
 - **Proof.** Save XML, headers, SQL result snippet under `artifacts/webhook-linked-help/`.
 
