@@ -1,6 +1,7 @@
 ---
 name: refine
 description: Refine phase — turn a high-level one-line feature description into a concise planning document that pins down the functionality, surfaces open questions and decisions, and lays out a dependency-ordered delivery plan (inside-out per hexagonal architecture) for implement agents to execute
+disable-model-invocation: true
 ---
 
 # Skill: Refine

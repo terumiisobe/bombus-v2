@@ -1,6 +1,7 @@
 ---
 name: implement
 description: Implement phase (backend) — take ONE deliverable from a Refine plan (or one well-specified bug) and produce a lean, inside-out implementation plan for Kotlin/Spring; in plan mode stop at the plan, otherwise (e.g. as the implementer agent) execute it with tests
+disable-model-invocation: true
 ---
 
 # Skill: Implement (Backend) — planning

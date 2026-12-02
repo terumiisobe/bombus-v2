@@ -73,7 +73,7 @@ Conventions for writing Kotlin services on Spring Boot in this project. These co
 ## Testing
 
 - **Pure unit tests for domain and use cases.** No Spring context, no database — inject fakes/mocks for outbound ports. These should be fast and the bulk of your tests.
-- **Use JUnit 5** with idiomatic Kotlin assertions (kotlin.test, AssertJ, or Kotest). MockK is preferred over Mockito for Kotlin (handles final classes, coroutines, idiomatic syntax).
+- **Use JUnit 5** with idiomatic Kotlin assertions (kotlin.test, AssertJ, or Kotest). Prefer hand-written fakes for outbound ports; when a mock is genuinely needed, use Mockito (already on the classpath via `spring-boot-starter-test`). Don't add MockK.
 - **Slice tests for adapters:** `@WebMvcTest` for controllers (mock the service), `@DataJpaTest` for persistence. Avoid spinning the full context when a slice will do.
 - **Integration tests with Testcontainers** for real database behavior, instead of H2 — H2 hides dialect and constraint differences. Use `@SpringBootTest` sparingly for true end-to-end paths.
 - **Test transaction boundaries and lazy loading** explicitly, since these only fail under realistic conditions.
