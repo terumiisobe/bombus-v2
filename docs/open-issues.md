@@ -22,3 +22,7 @@ Decisions pinned down for the `sessao_chat` persistence (`ChatSessionPort` + `Se
 Deferred (out of scope for D6, tracked for later):
 
 - [ ] 🟡 **Async Twilio REST reply escape hatch (D-3).** The reply is currently returned synchronously as TwiML in the webhook response (`TwilioWhatsAppWebhookController`), which is fine while a turn (2 DB queries + 1-2 LLM calls, ~1-3s) fits inside Twilio's ~10-15s webhook timeout. If real-world LLM latency starts exceeding that budget, switch to: immediately `200` the webhook, compute, then send the message via a second outbound Twilio REST call. Would introduce a `WhatsAppSenderPort` (defined-but-unimplemented for now per the plan) + a Twilio REST adapter and Account SID/API credentials — no chatbot core changes. Only worth doing if timeouts are observed in practice.
+
+## verify/CI hardening review (2026-12-02)
+
+- [ ] 🟡 Missing or invalid `X-User-Id` on `GET /v1/meliponarios/{id}` yields 403 instead of the intended 401: `ResponseStatusException(UNAUTHORIZED)` triggers an error dispatch to `/error`, which `SecurityConfig` denies (`denyAll`), so the default 403 wins. `MeliponarioMapControllerTest` (MockMvc) does not do error dispatches so it cannot see this. Fix by permitting `/error` or writing the 401 directly; add an integration test with a real error dispatch (`src/main/kotlin/com/bombus/config/SecurityConfig.kt`, `MeliponarioMapController.kt`).

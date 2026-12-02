@@ -77,8 +77,9 @@ User-facing endpoints:
 |--------|------|--------|
 | `GET` | `/health` | JSON `{"status":"UP"}` |
 | `POST` | `/v1/whatsapp/webhook` | `application/x-www-form-urlencoded`; requires `X-Twilio-Signature`; returns TwiML `text/xml` |
+| `GET` | `/v1/meliponarios/{id}` | Map snapshot; interim `X-User-Id: <usuario.id>` header, membership-gated (404 for non-members); CORS for the map frontend origins |
 
-Form fields Twilio uses: `From` (`whatsapp:+E164`), `Body` (message text).
+Form fields Twilio uses: `From` (`whatsapp:+E164`), `Body` (message text), and for location pins `Latitude`, `Longitude` (optionally `Address`, `Label`).
 
 Prefer the feature files under `features/` over inventing new paths. Seed linked customers only after Flyway has created tables (see feature gotchas). Optional DB inspection: `docker exec bombus-postgres psql -U bombus_usr -d bombus -c '\dt'` (or `psql` against `DB_URL` when not using Docker).
 
@@ -91,7 +92,7 @@ Store proofs under `.cursor/skills/verify-bombus/artifacts/<feature-id>/` (named
 3. A log excerpt from `runs/<RUN_ID>/app.log` covering the request (Flyway lines for first boot; webhook reject warnings for signature cases).
 4. Side effects when relevant (e.g. `sessao_chat` row after a linked turn via `psql`).
 
-Standards: exercise the real webhook/health paths (not internal setters or test-only endpoints). Linked turns use a bounded OpenAI tool-calling loop (`count_colmeias` / `list_vocabulary`). Mock OpenAI only by pointing `OPENAI_BASE_URL` at a stub if you must; with a disposable fake key, completions fail closed to `chatbot.agent.fallback-reply` (still useful for linked-help/fallback proofs, not for count). Never commit `.env.verify` or real secrets. Cleanup must not delete `artifacts/`.
+Standards: exercise the real webhook/health paths (not internal setters or test-only endpoints). Linked turns use a bounded OpenAI tool-calling loop (see `ChatToolNames` for the tool set). Mock OpenAI only by pointing `OPENAI_BASE_URL` at a stub if you must; with a disposable fake key, completions fail closed to `chatbot.agent.fallback-reply` (still useful for linked-help/fallback proofs, not for count). Never commit `.env.verify` or real secrets. Cleanup must not delete `artifacts/`.
 
 ## Cleanup
 
@@ -112,7 +113,9 @@ All under `.cursor/skills/verify-bombus/scripts/` (executable):
 | `doctor.sh` | Read-only readiness (PID, health, unsigned webhook 403) |
 | `cleanup.sh` | Tear down this run’s app (+ compose if we started it); keep artifacts |
 | `sign-twilio.py` | `python3 sign-twilio.py --auth-token T --url URL --param From=… --param Body=…` → signature on stdout |
-| `post-webhook.sh` | Signed `POST /v1/whatsapp/webhook`; needs `BASE_URL`, `TWILIO_AUTH_TOKEN`, `TWILIO_PUBLIC_BASE_URL` |
+| `post-webhook.sh` | Signed `POST /v1/whatsapp/webhook`; needs `BASE_URL`, `TWILIO_AUTH_TOKEN`, `TWILIO_PUBLIC_BASE_URL`; `--param Key=Value` (repeatable) adds signed extra form fields, e.g. `Latitude`/`Longitude` for a location pin (use `--body ''` for caption-less pins) |
+| `smoke.sh` | One-shot launch → doctor → health, signature-reject, not-linked → cleanup (always, via trap); prints a PASS/FAIL table, exits non-zero on any FAIL. Needs `.env.verify` + Docker/Postgres like `launch.sh`; logs under `artifacts/smoke/` |
+| `openai-stub.py` | Fake OpenAI chat-completions server (`python3 openai-stub.py [port]`, point `OPENAI_BASE_URL` at it); emits a tool call per chat tool. `OpenAiStubToolCoverageTest` fails when a tool in `ChatToolNames` has no `tool_call("<name>", ...)` here |
 
 Example signature-only:
 

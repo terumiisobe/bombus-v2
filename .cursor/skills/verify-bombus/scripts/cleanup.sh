@@ -17,14 +17,23 @@ if [[ -z "$RUN_ID" ]]; then
 fi
 
 META="${RUNS_DIR}/${RUN_ID}/meta.env"
+MARKER="${RUNS_DIR}/${RUN_ID}/started_compose"
 if [[ ! -f "$META" ]]; then
+  if [[ -f "$MARKER" ]]; then
+    # launch died after starting compose but before writing meta.env
+    echo "No meta.env, but this run started compose; stopping it..."
+    REPO_ROOT="$(cd "${SKILL_ROOT}/../../.." && pwd)"
+    docker compose -f "${REPO_ROOT}/docker/docker-compose.yml" down
+    rm -f "$MARKER"
+    exit 0
+  fi
   echo "Missing meta for RUN_ID=${RUN_ID}" >&2
   exit 1
 fi
 # shellcheck disable=SC1090
 source "$META"
 
-if [[ -f "$PID_FILE" ]]; then
+if [[ -f "${PID_FILE:-}" ]]; then
   APP_PID_VAL="$(cat "$PID_FILE")"
   if kill -0 "$APP_PID_VAL" 2>/dev/null; then
     echo "Stopping app PID ${APP_PID_VAL} (and children)..."
@@ -53,7 +62,8 @@ if [[ -f "$PID_FILE" ]]; then
   rm -f "$PID_FILE"
 fi
 
-if [[ "${STARTED_COMPOSE:-0}" == "1" ]] && command -v docker >/dev/null 2>&1; then
+if [[ "${STARTED_COMPOSE:-0}" == "1" || -f "$MARKER" ]] \
+   && command -v docker >/dev/null 2>&1; then
   echo "Stopping docker compose Postgres started by this run..."
   POSTGRES_PORT="${POSTGRES_PORT}" docker compose -f "${REPO_ROOT}/docker/docker-compose.yml" down
 fi
