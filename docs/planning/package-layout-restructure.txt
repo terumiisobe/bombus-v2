@@ -331,6 +331,29 @@ S1  test(web): pin current problem-detail bodies before the split
   Depends on: nothing.
   Acceptance: both test classes green against the current WebExceptionHandler.
 
+S0a build(test): make Testcontainers work with current Docker
+  Goal: fix a pre-existing break on main (CI red since at least 2026-12-02).
+      Testcontainers 1.20.6 talks Docker API 1.32; current Docker requires
+      >= 1.40, so every *IntegrationTest errors before starting.
+  Files: pom.xml (Testcontainers version / BOM). Nothing else.
+  Contracts: no production change.
+  Depends on: nothing. Human decision 2026-12-05: fix in this PR.
+  Acceptance: plain `mvn test` (no -Dapi.version workaround) starts the
+      Postgres container. Only the S0b tests may still fail.
+
+S0b test(colmeia): remove wall-clock time bomb in MeliponarioMapAdapterIntegrationTest
+  Goal: fix a pre-existing break on main. OwnedColmeiaAdapter.insert()
+      records the initial status at the real current time, while the test
+      seeds later statuses with fixed dates (e.g. 2026-10-09). Once the real
+      clock passed those dates the initial status became the latest, and 4
+      tests fail.
+  Files: src/test/.../colmeia/adapter/outbound/persistence/
+      MeliponarioMapAdapterIntegrationTest.kt only (fix test data so it is
+      independent of the wall clock). If the root cause turns out to be
+      production code, stop and report to the lead instead.
+  Depends on: S0a.
+  Acceptance: plain `mvn test` fully green.
+
 S2  fix(chatbot): stop surfacing excluded disposition statuses
   Goal: the chatbot no longer knows or tells which statuses the colmeia count
       excludes (D-0, D-5). This also removes the only chatbot → colmeia
