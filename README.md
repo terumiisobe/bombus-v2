@@ -137,6 +137,40 @@ Quick sanity check without WhatsApp: `curl -X POST http://localhost:8080/v1/what
 
 **Note:** `docker compose down -v` wipes the database; boot the app again and re-seed before retesting.
 
+## Code structure
+
+Agreed layout (decided 2026-12-05; migration plan: [docs/planning/package-layout-restructure.txt](docs/planning/package-layout-restructure.txt)).
+**Feature-first at the top, layer-first inside each bounded context:**
+
+```
+com.bombus
+├── colmeia/                     # hives, status history, location, codes, counts, meliponário map
+│   ├── domain/
+│   ├── application/             # use cases (+ port/inbound, port/outbound)
+│   └── adapter/{inbound/web, outbound/persistence}
+├── chatbot/                     # WhatsApp conversation, OpenAI agent + tools
+│   ├── domain/
+│   ├── application/             # use cases (+ port/inbound, port/outbound)
+│   └── adapter/{inbound/web (Twilio webhook, signature validator), outbound/persistence, outbound/external}
+├── shared/adapter/inbound/web/  # truly cross-cutting adapters only (health); no domain logic, no context types
+└── config/                      # composition root: application class, Spring wiring, security, @ConfigurationProperties
+```
+
+Rules:
+
+- One tree per bounded context. A context may depend on another only through that context's
+  `application/port/inbound` and `domain` types (today: `chatbot → colmeia`; `colmeia` never depends on `chatbot`).
+- Context-owned web code (controllers, `@RestControllerAdvice` exception mappings) lives in that context's
+  `adapter/inbound/web`. Only code with no context owner goes in `shared/`. Security and wiring stay in `config/`.
+- Layer and context rules are enforced by an architecture test in `mvn test`. Full rule text is in
+  [.cursor/rules/hexagonal-arch.mdc](.cursor/rules/hexagonal-arch.mdc).
+
+Why not layer-first (`com.bombus.{domain,application,adapter}.<context>`): the code is written mostly by AI agents.
+With feature-first, one task is one subtree, so an agent can find the whole feature with one search and is less
+likely to miss a file. Diffs stay local, which makes review easier. A cross-context import is visibly a boundary
+crossing. It is also a ~6-file move instead of ~130. Layer-first is better at keeping patterns consistent and
+making duplicates visible; the architecture test and the reviewer's duplication check cover that instead.
+
 ## Running tests
 
 ```bash
