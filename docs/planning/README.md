@@ -21,6 +21,16 @@ Index built from `git log` on `main`. "PR" numbers come from `(#n)` in subjects 
 | Epic 5 / D5 AI port + OpenAI adapter | `ConversationAiPort`, OpenAI adapter, `OPENAI_API_KEY` docs | bd9c699, d7fcd5a | #4 |
 | Epic 6 / D6 Orchestration | `HandleIncomingWhatsAppMessage` with `sessao_chat` | 6900509 | #5 |
 
+## package-layout-restructure.txt (plan exists, not yet implemented)
+
+Refactor to feature-first contexts with layer-first insides: Twilio web code into `chatbot`, health into `shared`,
+per-context exception advices, legacy `com.bombus.{adapter,application,domain}` scaffolding removed, ArchUnit guard,
+`hexagonal-arch.mdc` rewritten. One PR, steps S1-S9.
+
+| Step | What | Commits | PR |
+|---|---|---|---|
+| S1-S9 | see plan section 6 | TBD | TBD |
+
 ## Later work (no plan document committed)
 
 Ids below come from commit subjects; names of the originating plans are TBD (not in the repo).
