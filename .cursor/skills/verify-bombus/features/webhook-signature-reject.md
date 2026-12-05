@@ -22,7 +22,7 @@ Preconditions:
 
 - **Missing signature.** Post form fields without the header. Run `curl -sS -D .cursor/skills/verify-bombus/artifacts/webhook-signature-reject/missing-headers.txt -o .cursor/skills/verify-bombus/artifacts/webhook-signature-reject/missing-body.json -w '%{http_code}\n' -X POST "$BASE_URL/v1/whatsapp/webhook" -H 'Content-Type: application/x-www-form-urlencoded' --data-urlencode 'From=whatsapp:+15550001111' --data-urlencode 'Body=oi'`. Observable: HTTP `403`; body is problem+json mentioning signature verification failure / Forbidden.
 - **Invalid signature.** Post with a junk header. Run `curl -sS -D .cursor/skills/verify-bombus/artifacts/webhook-signature-reject/invalid-headers.txt -o .cursor/skills/verify-bombus/artifacts/webhook-signature-reject/invalid-body.json -w '%{http_code}\n' -X POST "$BASE_URL/v1/whatsapp/webhook" -H 'Content-Type: application/x-www-form-urlencoded' -H 'X-Twilio-Signature: definitely-not-valid' --data-urlencode 'From=whatsapp:+15550001111' --data-urlencode 'Body=oi'`. Observable: HTTP `403`; problem+json; no TwiML `<Message>`.
-- **Proof.** Copy a matching warn line from `runs/<RUN_ID>/app.log` (rejected webhook) into `artifacts/webhook-signature-reject/log-excerpt.txt`.
+- **Proof.** Copy a matching warn line from `runs/<RUN_ID>/app.log` (rejected webhook; logged by `ChatbotWebExceptionHandler`, match on `Rejected webhook request`) into `artifacts/webhook-signature-reject/log-excerpt.txt`.
 
 ## Gotchas
 

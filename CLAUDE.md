@@ -18,10 +18,11 @@ End-to-end verification of HTTP behavior uses the `verify-bombus` skill (launche
 
 Feature-first hexagonal: each bounded context is `com.bombus.<context>/{domain,application,adapter}`.
 
-- `colmeia/` — hives, status history, location, codes, counts, meliponário map.
-- `chatbot/` — WhatsApp conversation: customer resolution, chat session (`sessao_chat`), OpenAI agent + tools (`ChatToolExecutor`, `ChatToolNames`).
-- `adapter/inbound/web/` — cross-cutting web: health, Twilio webhook controller + signature validator, `WebExceptionHandler`.
+- `colmeia/` — hives, status history, location, codes, counts, meliponário map + map controller and its exception advice (`adapter/inbound/web`).
+- `chatbot/` — WhatsApp conversation: customer resolution, chat session (`sessao_chat`), OpenAI agent + tools (`ChatToolExecutor`, `ChatToolNames`) + Twilio webhook controller, signature validator, its exception advice (`adapter/inbound/web`).
+- `shared/` — ownerless cross-cutting adapters only (health, `shared/adapter/inbound/web`); no domain logic, no context types.
 - `config/` — composition root: all Spring wiring and `@ConfigurationProperties`.
+- Boundaries enforced by `src/test/kotlin/com/bombus/architecture/ArchitectureTest.kt`.
 - `src/main/resources/db/migration/` — Flyway `V<n>__<name>.sql`; never edit an applied migration, add a new one.
 - `docs/planning/` — Refine plans (`.txt`). `docs/open-issues.md` — kept review findings / deferred work.
 

@@ -46,11 +46,16 @@ Names in `status_colmeia` after all migrations (V2–V5):
   `ColmeiaCountProperties`); it is also called "disposition" statuses in code.
 - Soft exits are excluded from a plain/species count and the default list. A count that names a status explicitly
   (including `vendida`/`perdida`) counts only that status.
+- Grouped counts: a breakdown that includes STATUS applies no default exclusion (perdida/vendida show as their own
+  rows); a SPECIES-only breakdown with no named status applies the same exclusion as a plain count, so per-species
+  rows and the total count only actual hives; a named status always replaces the exclusion.
 - Hard delete (`delete_colmeia`) permanently removes the hive; history and locations go with it
   (`ON DELETE CASCADE`). The bot is instructed to use it only when the user clearly says excluir / apagar / deletar / remover cadastro
   (system prompt in `OpenAiConversationAdapter`, `DELETE_COLMEIA_DEF`) and after one confirmation, never to mark perdida/vendida. On the first delete
   confirmation in a conversation it mentions perdida/vendida as an alternative once. Deleting an already
   perdida/vendida hive uses the same flow.
+- Product rule (D-0): counting colmeias (all) returns only actual bee hives; perdida/vendida are retrieved only when
+  searched by that specific status. This is a colmeia rule; the bot does not surface which statuses were left out.
 
 ## Colmeia code rules
 

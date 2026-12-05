@@ -3,7 +3,6 @@ package com.bombus.chatbot.application
 import com.bombus.chatbot.domain.AssistantToolCall
 import com.bombus.chatbot.domain.ToolDefinition
 import com.bombus.chatbot.domain.ToolResultMessage
-import com.bombus.colmeia.application.ColmeiaCountProperties
 import com.bombus.colmeia.application.port.inbound.CountColmeiasQuery
 import com.bombus.colmeia.application.port.inbound.CountColmeiasUseCase
 import com.bombus.colmeia.application.port.inbound.CountDimension
@@ -57,7 +56,6 @@ class ChatToolExecutor(
     private val recordColmeiaLocation: RecordColmeiaLocationUseCase,
     private val releaseColmeiaCode: ReleaseColmeiaCodeUseCase,
     private val objectMapper: ObjectMapper,
-    private val countProperties: ColmeiaCountProperties,
     private val visitFormatter: FieldVisitReplyFormatter = FieldVisitReplyFormatter(),
 ) {
 
@@ -134,7 +132,6 @@ class ChatToolExecutor(
             "speciesScientificName" to speciesRef?.scientificName,
             "speciesAbbreviation" to speciesRef?.abbreviation,
             "status" to statusRef?.name,
-            "excludedStatusLabel" to if (statusRef == null) countProperties.excludedStatusLabel() else null,
             "groupBy" to groupBy.map { it.name },
         )
         count.perSpecies?.let { breakdown ->
@@ -193,7 +190,6 @@ class ChatToolExecutor(
             "speciesScientificName" to speciesRef?.scientificName,
             "speciesAbbreviation" to speciesRef?.abbreviation,
             "status" to statusRef?.name,
-            "excludedStatusLabel" to if (statusRef == null) countProperties.excludedStatusLabel() else null,
             "items" to items.map { hive ->
                 hive.toCompactMap(scientificNameForCommonName(hive.speciesCommonName))
             },

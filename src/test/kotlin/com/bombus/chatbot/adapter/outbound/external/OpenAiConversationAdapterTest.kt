@@ -74,7 +74,7 @@ class OpenAiConversationAdapterTest {
             .doesNotContain("speciesId")
             .doesNotContain("statusId")
             .contains("speciesScientificName")
-            .contains("excludedStatusLabel")
+            .doesNotContain("excludedStatusLabel")
             .contains("Primeira interação")
             .contains("cadastrar")
             .contains("registrar visita")

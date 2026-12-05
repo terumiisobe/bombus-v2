@@ -1,4 +1,4 @@
-package com.bombus.adapter.inbound.web
+package com.bombus.chatbot.adapter.inbound.web
 
 import com.bombus.chatbot.application.port.inbound.HandleIncomingWhatsAppMessageUseCase
 import com.bombus.chatbot.application.port.inbound.IncomingMessage

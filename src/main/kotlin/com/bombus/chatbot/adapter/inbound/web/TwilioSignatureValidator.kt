@@ -1,4 +1,4 @@
-package com.bombus.adapter.inbound.web
+package com.bombus.chatbot.adapter.inbound.web
 
 import com.twilio.security.RequestValidator
 import org.springframework.stereotype.Component

@@ -26,7 +26,6 @@ import com.bombus.colmeia.application.port.inbound.RecordColmeiaStatusCommand
 import com.bombus.colmeia.application.port.inbound.RecordColmeiaStatusUseCase
 import com.bombus.colmeia.application.port.inbound.ReleaseColmeiaCodeCommand
 import com.bombus.colmeia.application.port.inbound.ReleaseColmeiaCodeUseCase
-import com.bombus.colmeia.application.ColmeiaCountProperties
 import com.bombus.colmeia.domain.ColmeiaCommandError
 import com.bombus.colmeia.domain.ColmeiaCount
 import com.bombus.colmeia.domain.ColmeiaStatusHistoryEntry
@@ -70,7 +69,6 @@ class ChatToolExecutorTest {
         recordColmeiaLocation = location,
         releaseColmeiaCode = release,
         objectMapper = objectMapper,
-        countProperties = ColmeiaCountProperties(defaultExcludedStatuses = listOf("perdida", "vendida")),
     )
 
     @Test
@@ -92,7 +90,7 @@ class ChatToolExecutorTest {
         assertTrue(json.path("statusId").isMissingNode)
         assertTrue(json.path("species").isNull)
         assertEquals("estavel", json.path("status").asText())
-        assertTrue(json.path("excludedStatusLabel").isNull)
+        assertTrue(json.path("excludedStatusLabel").isMissingNode)
         assertEquals(
             CountColmeiasQuery(userId = 42L, statusId = 3),
             count.lastQuery,
@@ -150,7 +148,7 @@ class ChatToolExecutorTest {
     }
 
     @Test
-    fun `count_colmeias success payload includes scientific name and excluded status label`() {
+    fun `count_colmeias success payload includes scientific name and no excluded status label`() {
         count.result = ColmeiaCount(total = 106)
         val result = executor.execute(
             userId = 42L,
@@ -166,7 +164,7 @@ class ChatToolExecutorTest {
         assertEquals("Canudo", json.path("species").asText())
         assertEquals("Scaptotrigona depilis", json.path("speciesScientificName").asText())
         assertEquals("CN", json.path("speciesAbbreviation").asText())
-        assertEquals("perdida, vendida", json.path("excludedStatusLabel").asText())
+        assertTrue(json.path("excludedStatusLabel").isMissingNode)
         assertTrue(json.path("status").isNull)
         assertTrue(json.path("speciesId").isMissingNode)
         assertEquals(
@@ -612,7 +610,7 @@ class ChatToolExecutorTest {
         assertEquals(20, json.path("limit").asInt())
         assertFalse(json.path("truncated").asBoolean())
         assertEquals("vendida", json.path("status").asText())
-        assertTrue(json.path("excludedStatusLabel").isNull)
+        assertTrue(json.path("excludedStatusLabel").isMissingNode)
         assertEquals(3, json.path("items").size())
         assertEquals(12345, json.path("items").path(0).path("code").asInt())
         assertEquals("Jataí", json.path("items").path(0).path("species").asText())
@@ -643,7 +641,7 @@ class ChatToolExecutorTest {
         assertEquals(25, json.path("total").asLong())
         assertEquals(2, json.path("returned").asInt())
         assertTrue(json.path("truncated").asBoolean())
-        assertEquals("perdida, vendida", json.path("excludedStatusLabel").asText())
+        assertTrue(json.path("excludedStatusLabel").isMissingNode)
     }
 
     @Test

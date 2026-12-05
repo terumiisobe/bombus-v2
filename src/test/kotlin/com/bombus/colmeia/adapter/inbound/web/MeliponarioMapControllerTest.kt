@@ -1,6 +1,5 @@
 package com.bombus.colmeia.adapter.inbound.web
 
-import com.bombus.adapter.inbound.web.WebExceptionHandler
 import com.bombus.colmeia.application.port.inbound.GetMeliponarioMapQuery
 import com.bombus.colmeia.application.port.inbound.GetMeliponarioMapUseCase
 import com.bombus.colmeia.domain.ColmeiaCommandError
@@ -13,6 +12,7 @@ import org.mockito.BDDMockito.given
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.hamcrest.Matchers.containsString
@@ -25,7 +25,7 @@ import java.time.LocalDate
 
 @WebMvcTest(MeliponarioMapController::class)
 @ContextConfiguration(classes = [BombusApplication::class])
-@Import(SecurityConfig::class, WebExceptionHandler::class)
+@Import(SecurityConfig::class, ColmeiaWebExceptionHandler::class)
 class MeliponarioMapControllerTest(
     @Autowired private val mockMvc: MockMvc,
 ) {
@@ -107,7 +107,10 @@ class MeliponarioMapControllerTest(
             header(MeliponarioMapController.USER_ID_HEADER, "1")
         }.andExpect {
             status { isNotFound() }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
             jsonPath("$.title") { value("Not Found") }
+            jsonPath("$.detail") { value("Meliponário not found") }
+            jsonPath("$.status") { value(404) }
         }
     }
 

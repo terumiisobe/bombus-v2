@@ -14,8 +14,6 @@ data class ColmeiaCountProperties(
      */
     val defaultExcludedStatuses: List<String> = listOf("perdida", "vendida"),
 ) {
-    fun excludedStatusLabel(): String = defaultExcludedStatuses.joinToString(", ")
-
     /**
      * True when [statusName] is a disposition status (`perdida` / `vendida`).
      * Used for count/list exclusion and "inactive" resolve paths — **not** a complete

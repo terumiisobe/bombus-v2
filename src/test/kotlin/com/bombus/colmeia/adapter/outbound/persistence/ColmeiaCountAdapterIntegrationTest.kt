@@ -169,6 +169,21 @@ class ColmeiaCountAdapterIntegrationTest {
     }
 
     @Test
+    fun `per-species breakdown honours the exclusion filter and keeps sem status`() {
+        // species 1: c1 (estavel), c3 (sem status) = 2, c2 perdida excluded; species 2: c4 = 1, c5/c7 excluded.
+        val perSpecies = adapter.breakdownBySpecies(
+            OWNER,
+            ColmeiaCountFilter(excludeStatusIds = setOf(perdidaId, vendidaId)),
+        )
+
+        assertThat(perSpecies).extracting("speciesId", "count")
+            .containsExactly(
+                tuple(1L, 2L),
+                tuple(2L, 1L),
+            )
+    }
+
+    @Test
     fun `per-status breakdown includes perdida vendida and a sem-status (null) group`() {
         // desenvolvendo: c4 = 1; estavel: c1 = 1; perdida: c2, c5 = 2; vendida: c7 = 1; sem status: c3 = 1.
         val perStatus = adapter.breakdownByStatus(OWNER, ColmeiaCountFilter())

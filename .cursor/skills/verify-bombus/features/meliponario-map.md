@@ -94,6 +94,7 @@ OUTSIDER_ID=$($PSQL -At -c "SELECT id FROM usuario WHERE email = 'verify-map-out
 - Missing/invalid `X-User-Id` is meant to be 401 but the live app most likely answers 403 (error dispatch hits the deny-all `/error` rule). Report the status you observe instead of failing the run on 401.
 - Identity is the interim `X-User-Id` header holding `usuario.id`, not a phone number and not a Twilio signature; `post-webhook.sh` does not apply here.
 - Access is `meliponario_membro` only. A yard `owner_id` without a membership row is a 404, so seed the membership row explicitly (the V6 backfill ran at migration time, not for later inserts).
+- The seed creates no `usuario_whatsapp` link; add one (see `webhook-linked-help.md`) before a chat/count run.
 - `meliponario.address` is `NOT NULL`: include it in any hand-written seed.
 - A yard whose hives are all removed disposed ones still returns 200 with `hives: []`, not 404.
 - Preflight rejections come from CORS handling, not the controller, so they are `403` with a plain body; do not expect problem+json.

@@ -1,4 +1,4 @@
-package com.bombus.adapter.inbound.web
+package com.bombus.chatbot.adapter.inbound.web
 
 import com.bombus.chatbot.application.port.inbound.HandleIncomingWhatsAppMessageUseCase
 import com.bombus.chatbot.application.port.inbound.IncomingMessage
@@ -26,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec
     TwilioConfig::class,
     SecurityConfig::class,
     TwilioSignatureValidator::class,
-    WebExceptionHandler::class,
+    ChatbotWebExceptionHandler::class,
 )
 @TestPropertySource(
     properties = [
@@ -105,6 +105,9 @@ class TwilioWhatsAppWebhookControllerTest(
         }.andExpect {
             status { isForbidden() }
             content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
+            jsonPath("$.title") { value("Forbidden") }
+            jsonPath("$.detail") { value("Request signature verification failed") }
+            jsonPath("$.status") { value(403) }
         }
     }
 
@@ -117,6 +120,9 @@ class TwilioWhatsAppWebhookControllerTest(
             params.forEach { (k, v) -> param(k, v) }
         }.andExpect {
             status { isForbidden() }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
+            jsonPath("$.title") { value("Forbidden") }
+            jsonPath("$.detail") { value("Request signature verification failed") }
         }
     }
 

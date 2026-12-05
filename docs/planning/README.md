@@ -21,6 +21,18 @@ Index built from `git log` on `main`. "PR" numbers come from `(#n)` in subjects 
 | Epic 5 / D5 AI port + OpenAI adapter | `ConversationAiPort`, OpenAI adapter, `OPENAI_API_KEY` docs | bd9c699, d7fcd5a | #4 |
 | Epic 6 / D6 Orchestration | `HandleIncomingWhatsAppMessage` with `sessao_chat` | 6900509 | #5 |
 
+## package-layout-restructure.txt (implemented on branch claude/focused-fermat-fg8y3b)
+
+Refactor to feature-first contexts with layer-first insides: chatbot stops surfacing excluded disposition statuses,
+species-only breakdowns exclude perdida/vendida (S2b),
+Twilio web code into `chatbot`, health into `shared`, per-context exception advices, legacy
+`com.bombus.{adapter,application,domain}` scaffolding removed, ArchUnit guard, verify gate, `hexagonal-arch.mdc`
+rewritten. One PR, steps S1-S10 (plus S2b) and verify gate G1.
+
+| Step | What | Commits | PR |
+|---|---|---|---|
+| S1-S10, S2b (+G1) | see plan section 6 | see branch claude/focused-fermat-fg8y3b | [#40](https://github.com/terumiisobe/bombus-v2/pull/40) |
+
 ## Later work (no plan document committed)
 
 Ids below come from commit subjects; names of the originating plans are TBD (not in the repo).
