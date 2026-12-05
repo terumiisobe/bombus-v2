@@ -31,7 +31,7 @@ rewritten. One PR, steps S1-S10 (plus S2b) and verify gate G1.
 
 | Step | What | Commits | PR |
 |---|---|---|---|
-| S1-S10, S2b (+G1) | see plan section 6 | see branch claude/focused-fermat-fg8y3b | TBD |
+| S1-S10, S2b (+G1) | see plan section 6 | see branch claude/focused-fermat-fg8y3b | [#40](https://github.com/terumiisobe/bombus-v2/pull/40) |
 
 ## Later work (no plan document committed)
 
