@@ -29,6 +29,8 @@ TWILIO_PUBLIC_BASE_URL=http://127.0.0.1:18080
 OPENAI_API_KEY=sk-verify-unused
 ```
 
+For a stub run (`openai-stub.py`), also set `OPENAI_BASE_URL` in `.env.verify`; `launch.sh` forwards it to the app (default `https://api.openai.com/v1`).
+
 `TWILIO_PUBLIC_BASE_URL` must equal the URL used when computing `X-Twilio-Signature` (for local curl, set it to `http://127.0.0.1:$SERVER_PORT` — no trailing slash). Flyway runs on app boot; do not seed tables before the first successful start.
 
 Start (records `runs/<RUN_ID>/meta.env`, writes `runs/CURRENT`):

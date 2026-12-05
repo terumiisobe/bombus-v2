@@ -2,7 +2,7 @@
 
 ## epic-5 — ConversationAiPort + OpenAI adapter (review 2026-07-03)
 
-- [ ] 🟡 `CountVocabulary`/`SpeciesTerm`/`StatusTerm` are structurally identical to colmeia's `ColmeiaVocabulary`/`SpeciesRef`/`StatusRef` — documented as deliberate bounded-context decoupling (D6 maps between them); confirm this exact-mirror duplication is the intended tradeoff (`src/main/kotlin/com/bombus/chatbot/domain/CountVocabulary.kt`).
+- [x] ~~🟡 `CountVocabulary`/`SpeciesTerm`/`StatusTerm` are structurally identical to colmeia's `ColmeiaVocabulary`/`SpeciesRef`/`StatusRef` — documented as deliberate bounded-context decoupling (D6 maps between them); confirm this exact-mirror duplication is the intended tradeoff (`src/main/kotlin/com/bombus/chatbot/domain/CountVocabulary.kt`).~~ Resolved (package-layout restructure): the mirror types are gone; chatbot now uses colmeia's `ColmeiaVocabulary`/`SpeciesRef`/`StatusRef` directly through the colmeia domain (`ChatVocabularyResolver`).
 - [ ] 🟢 `catch (_: Exception)` in `parseIntent`/`phraseReply` is broad (swallows programming errors too); consider narrowing to `RestClientException`/IO/JSON (`src/main/kotlin/com/bombus/chatbot/adapter/outbound/external/OpenAiConversationAdapter.kt`).
 - [ ] 🟢 The `openAiRestClient` bean's bearer-auth + timeout wiring is not exercised by any test (adapter test builds a bare `RestClient`) (`src/main/kotlin/com/bombus/config/OpenAiConfig.kt`).
 
@@ -26,3 +26,12 @@ Deferred (out of scope for D6, tracked for later):
 ## verify/CI hardening review (2026-12-02)
 
 - [ ] 🟡 Missing or invalid `X-User-Id` on `GET /v1/meliponarios/{id}` yields 403 instead of the intended 401: `ResponseStatusException(UNAUTHORIZED)` triggers an error dispatch to `/error`, which `SecurityConfig` denies (`denyAll`), so the default 403 wins. `MeliponarioMapControllerTest` (MockMvc) does not do error dispatches so it cannot see this. Fix by permitting `/error` or writing the 401 directly; add an integration test with a real error dispatch (`src/main/kotlin/com/bombus/config/SecurityConfig.kt`, `MeliponarioMapController.kt`).
+
+## package-layout restructure — deferred (2026-12-05)
+
+- [ ] 🟡 (F-a) Reword `hexagonal-arch.mdc` rule #3 and the first PR-checklist item to allow Spring stereotypes, `@Transactional` and `@ConfigurationProperties` in `application/`. Today they contradict `kotlin-springboot.mdc` (`.cursor/rules/hexagonal-arch.mdc`).
+- [ ] 🟡 (F-b) Decide where the `@ConfigurationProperties` classes in `application/` belong: `ColmeiaCountProperties` (including its disposition logic `releasesCode`/`isDispositionStatus`, used by colmeia services and `MeliponarioMapAdapter`), `ChatSessionProperties`, `ChatbotAgentProperties`. Options: move to `config/`, or a domain policy type built in `config/`.
+- [ ] 🟢 (F-c) Decide whether adapters may depend on config properties (`TwilioWhatsAppWebhookController` -> `TwilioProperties`, `OpenAiConversationAdapter` -> `OpenAiProperties`), or make it an ArchitectureTest rule.
+- [ ] 🟢 `CountColmeiasServiceTest` has no SPECIES-only breakdown test with a `speciesId` filter (`src/test/kotlin/com/bombus/colmeia/application/CountColmeiasServiceTest.kt`).
+- [ ] 🟢 The `count_colmeias` tool description (`COUNT_COLMEIAS_DEF` in `ChatToolExecutor`) could say that SPECIES-only breakdowns exclude perdida/vendida (`src/main/kotlin/com/bombus/chatbot/application/ChatToolExecutor.kt`).
+- [ ] 🟢 `openai-stub.py` only issues `groupBy: []`, so verify-bombus cannot prove the S2b breakdown rule end-to-end; it is covered by `CountColmeiasServiceTest` and `ColmeiaCountAdapterIntegrationTest` (`.cursor/skills/verify-bombus/scripts/openai-stub.py`).

@@ -4,7 +4,7 @@ A correctly signed message from a seeded, active WhatsApp user that asks how man
 
 ## Sub-features
 
-- `count-plain` answers “how many hives?” with a total (default status exclusion applies in the domain).
+- `count-plain` answers “how many hives?” with a total (default status exclusion applies in the domain). With `openai-stub.py` the reply is the echoed tool JSON (`Ok. Resultado da ferramenta: {...}`), not a phrased pt-BR total; phrasing needs a real model.
 - `count-tool` requires the agent to call `count_colmeias` (and optionally `list_vocabulary`) then phrase a final reply.
 - `count-needs-openai` needs working OpenAI (or an `OPENAI_BASE_URL` stub that returns tool_calls / final content). A fake key against the real API yields fallback — that is **not** a count proof.
 
