@@ -1,56 +1,78 @@
 ================================================================================
 PLANNING DOCUMENT — Package layout restructure (feature-first, layer-first inside)
-Project: bombus-v2  |  Phase: Refine  |  Date: 2026-12-05
+Project: bombus-v2  |  Phase: Refine  |  Date: 2026-12-05  |  Rev 2 (human decisions applied)
 ================================================================================
-Audience: the downstream Implement agent. No production code here — only scope,
+Audience: the downstream Implement agent. No production code here, only scope,
 decisions, contracts, and a sequenced delivery plan. The whole plan ships as ONE
-PR; every step in section 6 is ONE commit that leaves `mvn -q compile` and
-`mvn test` green.
+PR. Every step in section 6 is ONE commit that leaves `mvn -q compile` and
+`mvn test` green, except the verify gate (G1), which is an acceptance gate and
+not a commit.
 
 --------------------------------------------------------------------------------
 1. SUMMARY
 --------------------------------------------------------------------------------
 The code is already mostly feature-first (colmeia/, chatbot/), but a few things
-don't fit: the Twilio webhook, its signature validator, health, and a shared
-WebExceptionHandler sit in a top-level com.bombus.adapter.inbound.web; there's
-empty layer-first scaffolding (com.bombus.{domain,application,adapter} with
-.gitkeep + README.md); and .cursor/rules/hexagonal-arch.mdc describes a
-layer-first src/domain, src/application, port/in, port/out tree that doesn't
-exist.
+don't fit:
+- the Twilio webhook, its signature validator, health, and a shared
+  WebExceptionHandler sit in a top-level com.bombus.adapter.inbound.web;
+- there's empty layer-first scaffolding (com.bombus.{domain,application,adapter}
+  with .gitkeep + README.md);
+- .cursor/rules/hexagonal-arch.mdc describes a layer-first src/domain,
+  src/application, port/in, port/out tree that doesn't exist.
 
-We're going with Option A (already decided): feature-first at the top,
-layer-first inside each context, a tiny shared/ for adapters nobody owns, and
-config/ as the single composition root. The webhook code moves into chatbot,
-health moves into shared, the exception handler splits per context with no
-behavior change, the legacy scaffolding goes away, and an ArchUnit test makes
-the layout enforceable. The rule file, CLAUDE.md and docs then describe what's
-really there.
+Target is Option A, already decided: feature-first at the top, layer-first
+inside each context, a tiny shared/ for adapters nobody owns, and config/ as the
+single composition root.
+- The webhook code moves into chatbot, and health moves into shared.
+- The exception handler splits per context with no behavior change.
+- The legacy scaffolding goes away.
+- An ArchUnit test makes the layout enforceable.
+- The rule file, CLAUDE.md and docs then describe what's really there.
 
-It's one piece of work (a pure refactor plus its guard and docs), not several
-features. No HTTP behavior changes, no migrations, no new endpoints.
+Bundled on purpose (human decision): one small user-visible chatbot change. The
+bot stops surfacing the "excluded disposition statuses" label (perdida/vendida)
+in count/sample tool payloads and in zero-count replies. Excluding them from
+plain counts is a colmeia rule the chatbot shouldn't know about. Dropping the
+label also removes the only chatbot → colmeia non-port dependency, so the
+architecture test needs no allowlist. Everything else is a pure refactor:
+no endpoint, status, body, header or migration changes.
 
 --------------------------------------------------------------------------------
 2. FUNCTIONALITY
 --------------------------------------------------------------------------------
-- Move TwilioWhatsAppWebhookController, TwilioSignatureValidator,
+- Chatbot: remove `excludedStatusLabel` from the count_colmeias and
+  sample_colmeias tool payloads and from the system-prompt phrasing rule. Remove
+  ChatToolExecutor's ColmeiaCountProperties dependency. Count results stay the
+  same: the colmeia default exclusion is untouched.
+- Move TwilioWhatsAppWebhookController, TwilioSignatureValidator and
   InvalidTwilioSignatureException (+ TwilioWhatsAppWebhookControllerTest) into
   com.bombus.chatbot.adapter.inbound.web.
 - Move HealthController (+ HealthControllerTest) into
   com.bombus.shared.adapter.inbound.web.
 - Split WebExceptionHandler into ChatbotWebExceptionHandler (403) and
-  ColmeiaWebExceptionHandler (404), same status/title/detail/log level/log
-  message as today.
+  ColmeiaWebExceptionHandler (404). Status, title, detail, log level and log
+  message stay the same.
 - Delete the legacy scaffolding (tracked .gitkeep and README.md files) under
-  com.bombus.{domain,application,adapter} in main and test.
-- Add an ArchUnit test (test scope, no Docker) enforcing domain purity, the
-  application → adapter/config ban, the chatbot → colmeia boundary, shared
-  independence, and "no code in legacy packages".
-- Rewrite .cursor/rules/hexagonal-arch.mdc's folder-structure part to the real
-  tree; update CLAUDE.md Layout, docs/open-issues.md, docs/planning/README.md.
+  com.bombus.{domain,application,adapter}, in main and test.
+- Add an ArchUnit test (test scope, no Docker) enforcing:
+  - domain purity;
+  - application doesn't depend on adapter or config;
+  - the chatbot → colmeia boundary, with no allowlist;
+  - colmeia doesn't depend on chatbot;
+  - shared doesn't depend on any context;
+  - no code in the legacy packages.
+- One verify-bombus run after the last code step (gate G1).
+- Rewrite the folder-structure part of .cursor/rules/hexagonal-arch.mdc to the
+  real tree. Update CLAUDE.md Layout, docs/open-issues.md (deferred follow-ups)
+  and docs/planning/README.md.
 
-Out of scope: moving any *Properties class, fixing the application-layer Spring
-annotations, introducing a port for the disposition-status label, touching
-config/ wiring (scanBasePackages, JpaConfig, SecurityConfig all stay as-is).
+Out of scope (tracked as follow-ups in docs/open-issues.md, see §5):
+- moving any *Properties class;
+- rewording hexagonal-arch rule #3;
+- an adapter → config rule;
+- touching config/ wiring (scanBasePackages, JpaConfig, SecurityConfig all stay
+  as-is);
+- any change to count semantics.
 
 --------------------------------------------------------------------------------
 3. ARCHITECTURE OVERVIEW
@@ -82,41 +104,65 @@ Target tree (main; test mirrors it, plus com.bombus.architecture for the guard):
   GONE: com.bombus.adapter, com.bombus.application, com.bombus.domain
         (main and test).
 
-Allowed cross-package dependencies (what the arch test enforces):
+Allowed cross-package dependencies (enforced by the arch test):
 
-  chatbot ──> colmeia.application.port.inbound..  +  colmeia.domain..
+  chatbot ──> colmeia.application.port.inbound..  +  colmeia.domain..   (no exceptions)
   colmeia ─X─> chatbot
   shared  ─X─> chatbot, colmeia
   <ctx>.domain      ─X─> Spring, Jakarta/JPA, Hibernate, Jackson, ..adapter.., config
   <ctx>.application ─X─> ..adapter.., config
   config  ──> anything (composition root)
 
-Why this beats the status quo: ownership is obvious (the webhook is chatbot's
-entry point, so it lives in chatbot), the "cross-cutting" bucket shrinks to one
-truly ownerless controller, and the boundary rules stop being prose-only.
+Why this beats the status quo:
+- Ownership is obvious: the webhook is chatbot's entry point, so it lives in
+  chatbot.
+- The "cross-cutting" bucket shrinks to one truly ownerless controller.
+- The disposition-status rule stays entirely inside colmeia.
+- The boundary rules stop being prose-only.
 
-Reused, not re-created: existing context package trees, config/ composition
-root, BombusApplication scanBasePackages = ["com.bombus"] (already covers
-com.bombus.shared), JpaConfig, SecurityConfig, the existing controller tests
-(TwilioWhatsAppWebhookControllerTest, HealthControllerTest,
-MeliponarioMapControllerTest) as the behavior guard for the advice split.
+Reused, not re-created:
+- the existing context package trees and the config/ composition root;
+- BombusApplication's scanBasePackages = ["com.bombus"], which already covers
+  com.bombus.shared;
+- JpaConfig and SecurityConfig;
+- CountColmeiasService and ListOwnedColmeiasService, which keep the default
+  exclusion unchanged;
+- the existing controller tests as the behavior guard for the advice split:
+  TwilioWhatsAppWebhookControllerTest, HealthControllerTest,
+  MeliponarioMapControllerTest;
+- the verify-bombus recipes, as they are.
 
 --------------------------------------------------------------------------------
 4. KEY DECISIONS & TRADEOFFS
 --------------------------------------------------------------------------------
+D-0  PRODUCT RULE (human decision, recorded verbatim-ish)
+  "Counting colmeias (all) returns only actual bee hives; perdida/vendida
+  (disposition statuses) are retrieved only when searched by that specific
+  status."
+  This is a colmeia rule, and the chatbot must not know about it.
+  CountColmeiasService already behaves this way for plain and species-only
+  counts: it applies the default exclusion from
+  ColmeiaCountProperties.defaultExcludedStatuses, and a named status replaces
+  the exclusion. So there is no count behavior change in this PR. What changes
+  is only that the chatbot stops telling the user which statuses were left out
+  (it never had any business knowing).
+  Caveat: groupBy breakdowns apply NO default exclusion today (see §5, Q1).
+
 D-1  Architecture test library: ArchUnit vs Konsist
-  ArchUnit works on compiled bytecode: it sees every real dependency (imports,
+  ArchUnit works on compiled bytecode. It sees every real dependency (imports,
   fully-qualified references, annotations, signatures), has mature
-  layer/package predicates, and needs no Kotlin-compiler plugin. Konsist parses
-  Kotlin source and is nicer for declaration-style rules ("every UseCase ends
-  in ...") but its dependency checks are import-based and miss FQN usages.
-  Our rules are all "package X must not depend on package Y", which is exactly
-  ArchUnit's strength.
-  Pick: ArchUnit, plain `com.tngtech.archunit:archunit` 1.4.1, test scope,
-  called from ordinary JUnit 5 @Test methods (not the archunit-junit5 engine:
-  that avoids a second test engine and keeps `-Dtest=ArchitectureTest` working
-  with surefire as usual). If 1.4.1 doesn't resolve, use 1.4.0. Don't go below
-  1.3.0 (Java 21 bytecode support).
+  layer/package predicates, and needs no Kotlin-compiler plugin.
+  Konsist parses Kotlin source. It's nicer for declaration-style rules ("every
+  UseCase ends in ..."), but its dependency checks are import-based and miss FQN
+  usages. Our rules are all "package X must not depend on package Y", which is
+  exactly ArchUnit's strength.
+  Pick: ArchUnit.
+  - Use plain `com.tngtech.archunit:archunit` 1.4.1, test scope, called from
+    ordinary JUnit 5 @Test methods.
+  - Not the archunit-junit5 engine: that avoids a second test engine and keeps
+    `-Dtest=ArchitectureTest` working with surefire as usual.
+  - If 1.4.1 doesn't resolve, use 1.4.0. Don't go below 1.3.0 (Java 21
+    bytecode support).
   Kotlin note: rules must be deny-lists ("must not depend on X"), never
   allow-lists ("only depend on Y"). Kotlin bytecode references
   kotlin.jvm.internal.* and org.jetbrains.annotations.* everywhere.
@@ -127,213 +173,276 @@ D-2  Where the arch test lives
   Options: src/test/kotlin/com/bombus/config/ vs a new
   src/test/kotlin/com/bombus/architecture/.
   config/ tests today are all Spring/Testcontainers boots (BombusApplicationTests,
-  Flyway migration tests). The arch test isn't about the composition root and
-  boots nothing, so putting it there would muddy what that package means.
-  Pick: com.bombus.architecture.ArchitectureTest. It's the one test package
-  that doesn't mirror a main package, on purpose: it covers the whole tree.
+  the Flyway migration tests). The arch test isn't about the composition root
+  and boots nothing, so putting it there would muddy what that package means.
+  Pick: com.bombus.architecture.ArchitectureTest. It's the one test package that
+  doesn't mirror a main package, on purpose: it covers the whole tree.
 
-D-3  When the arch test lands: first vs after the moves
+D-3  When the arch test lands
   If we wrote the whole test up front, the "no legacy packages" and "shared
-  independence" rules would fail until the moves finish, which breaks
-  "every commit green". Also ArchUnit's failOnEmptyShould would make a shared
-  rule fail while shared/ is still empty.
-  Pick: split it. Step S2 adds the test with the four rules that already pass
-  (domain purity, application ↛ adapter/config, chatbot → colmeia boundary with
-  the one allowlisted exception, colmeia ↛ chatbot). Those guard the moves
-  against accidental core leaks. Step S7 adds the two layout rules (shared
-  independence, no legacy packages) once the tree they describe exists. They
-  are the red→green: S7 has to show them failing on a throwaway probe class
-  (not committed).
+  independence" rules would fail until the moves finish, which breaks "every
+  commit green". ArchUnit's failOnEmptyShould would also make a shared rule
+  fail while shared/ is still empty.
+  Pick: split it.
+  - S3 adds the four rules that already pass once S2 has removed the only
+    cross-context violation: R1 domain purity, R2 application doesn't depend on
+    adapter or config, R3 chatbot → colmeia boundary (no allowlist), R4 colmeia
+    doesn't depend on chatbot. These rules guard the moves.
+  - S8 adds the two layout rules: R5 shared independence and R6 no legacy
+    packages. These are the red→green step: S8 has to show them failing on a
+    throwaway probe class, which is not committed.
 
 D-4  Exception-handler split: scoping
-  Options: (a) unscoped @RestControllerAdvice (today's semantics: applies to
-  every controller); (b) scoped by package via basePackageClasses = [<a class
-  in the context's adapter.inbound.web package>]; (c) scoped by assignableTypes
-  = [the one controller].
-  Today the behavior is the same under all three. InvalidTwilioSignatureException
-  is thrown only by TwilioSignatureValidator, called only from the webhook
-  controller. ColmeiaCommandError.MeliponarioNotFound is thrown only by
-  GetMeliponarioMapService, called only from MeliponarioMapController (chatbot
-  doesn't use GetMeliponarioMapUseCase, and ChatToolExecutor catches
-  ColmeiaCommandError anyway).
-  Pick: (b) package-scoped. It matches "the context owns its HTTP errors",
+  Options:
+    (a) unscoped @RestControllerAdvice (today's semantics: applies to every
+        controller);
+    (b) scoped by package via basePackageClasses = [a class in the context's
+        adapter.inbound.web package];
+    (c) scoped by assignableTypes = [the one controller].
+  Today the behavior is the same under all three:
+  - InvalidTwilioSignatureException is thrown only by TwilioSignatureValidator,
+    which is called only from the webhook controller.
+  - ColmeiaCommandError.MeliponarioNotFound is thrown only by
+    GetMeliponarioMapService, which is called only from
+    MeliponarioMapController. ChatToolExecutor catches ColmeiaCommandError
+    anyway.
+  Pick: (b), package-scoped. It matches "the context owns its HTTP errors",
   doesn't need editing when the context adds a controller, and can't
   accidentally catch another context's exceptions.
   Flip to (a) if one context's exception ever has to be mapped for another
-  context's controller (which would itself be a smell).
+  context's controller.
   Bean-name hazard: the two classes MUST have distinct simple names. Spring's
-  default bean name is the decapitalized simple name, so two classes both
-  named WebExceptionHandler would clash at context start
-  (ConflictingBeanDefinitionException). Hence ChatbotWebExceptionHandler and
+  default bean name is the decapitalized simple name, so two classes named
+  WebExceptionHandler would fail context start with
+  ConflictingBeanDefinitionException. Hence ChatbotWebExceptionHandler and
   ColmeiaWebExceptionHandler.
-  Accepted difference: the SLF4J logger category changes from
-  com.bombus.adapter.inbound.web.WebExceptionHandler to the new class names.
-  Nothing in application*.yml or the verify-bombus recipes keys on that
-  category; the verify recipe matches the message text, which is unchanged.
+  Accepted difference: the SLF4J logger category changes. Nothing keys on it.
+  The verify recipe matches the message text, which is unchanged.
 
-D-5  The one current cross-context violation (ChatToolExecutor → ColmeiaCountProperties)
-  chatbot.application.ChatToolExecutor injects
-  colmeia.application.ColmeiaCountProperties (an @ConfigurationProperties class
-  with disposition logic, not a port) and only calls excludedStatusLabel() on
-  it (2 call sites). Fixing it for real is a design choice:
-    (i)  expose the label through a colmeia inbound port;
-    (ii) carry it on an existing result type (e.g. ColmeiaCount);
-    (iii) split a pure domain "disposition policy" out of the properties class.
-  None of these is mechanical, and each one touches chatbot/colmeia contracts.
-  Pick for this PR: allowlist exactly this pair in the arch test, with a
-  comment pointing at a new docs/open-issues.md entry. The real fix is an open
-  question (Q1). Moving ColmeiaCountProperties into colmeia.domain is NOT an
-  option: it carries @ConfigurationProperties and would break the domain rule.
+D-5  chatbot → colmeia non-port dependency (resolved by human decision)
+  ChatToolExecutor injected colmeia.application.ColmeiaCountProperties only to
+  call excludedStatusLabel() for the count and sample payloads. Per D-0, the
+  chatbot shouldn't know that rule at all, so the field and the dependency are
+  removed in S2, before the arch test.
+  Result: R3 has no allowlist, and no open-issues entry is needed for it.
+  User-visible effect: zero-count / plain-count replies no longer name
+  "perdida, vendida" as excluded. The system prompt still lets the model say
+  other filters might hold colmeias, without inventing totals.
 
 D-6  Spring in the application layer
-  Every service in */application uses @Service/@Component/@Transactional;
-  ChatSessionProperties, ChatbotAgentProperties and ColmeiaCountProperties carry
-  @ConfigurationProperties; ChatToolExecutor uses Jackson (ObjectMapper/JsonNode).
-  kotlin-springboot.mdc explicitly puts @Transactional/@Service at the use-case
-  boundary, so this is house style, not a bug. The requested application rule
-  only bans ..adapter.. and ..config.., so none of these break it.
-  Pick: the arch test does NOT ban Spring or Jackson in application. It carries
-  a comment saying that's deliberate (see kotlin-springboot.mdc) and that
-  @ConfigurationProperties-in-application is a known deviation tracked in
-  open-issues. Whether to move the *Properties classes to config/ (or strip the
-  annotation) is open question Q2. No behavior change in this PR.
+  The application layer already uses Spring and Jackson:
+  - every service in */application uses @Service/@Component/@Transactional;
+  - ChatSessionProperties, ChatbotAgentProperties and ColmeiaCountProperties
+    carry @ConfigurationProperties;
+  - ChatToolExecutor uses Jackson.
+  kotlin-springboot.mdc puts @Transactional/@Service at the use-case boundary,
+  and the application rule only bans ..adapter.. and ..config...
+  Pick: the arch test does NOT ban Spring or Jackson in application. A comment
+  in the test says that's deliberate and cites kotlin-springboot.mdc. The
+  contradiction with hexagonal-arch.mdc rule #3 and the placement of the
+  *Properties classes are deferred follow-ups (§5 F-a, F-b).
 
 --------------------------------------------------------------------------------
 5. RISKS & OPEN QUESTIONS
 --------------------------------------------------------------------------------
-Open questions (need a human call; NOT decided by this plan):
+Open question (needs a human call; this plan does NOT change behavior for it):
 
-Q1  ChatToolExecutor → ColmeiaCountProperties (chatbot.application → colmeia.application,
-    not a port). This PR allowlists it. Long-term fix: (i) a colmeia inbound
-    port that returns the excluded-status label, (ii) put the label on
-    ColmeiaCount / the count result, or (iii) a pure colmeia.domain
-    disposition-policy type built from the properties in config/. Which one,
-    and in which PR? Note chatbot tests (ChatToolExecutorTest,
-    HandleIncomingWhatsAppMessageServiceTest) also construct
-    ColmeiaCountProperties directly; the arch test ignores test classes.
+Q1  groupBy breakdowns vs the product rule (D-0).
+    CountColmeiasService.breakdown() deliberately applies NO default exclusion
+    (code comment: "A breakdown shows every subgroup"). The verify recipe
+    webhook-linked-count.md (Gotchas) documents the same. So "how many colmeias
+    per species?" today includes perdida/vendida hives, both in the subgroup
+    counts and in the summed total. That reads as conflicting with "Counting
+    colmeias (all) returns only actual bee hives".
+    Should breakdowns also exclude dispositions unless a status is named? A
+    per-status breakdown would then lose its perdida/vendida rows. This would
+    be a colmeia-only behavior change and needs its own step or PR. Not done
+    here.
 
-Q2  @ConfigurationProperties classes in application (ColmeiaCountProperties,
-    ChatSessionProperties, ChatbotAgentProperties). Keep them there (status quo,
-    allowed by the arch test), or move them to config/ (TwilioProperties and
-    OpenAiProperties already live there) with plain values injected into the
-    core? ColmeiaCountProperties also holds disposition logic (releasesCode,
-    isDispositionStatus) that's used by colmeia services and
-    MeliponarioMapAdapter, so moving it is not purely mechanical.
-
-Q3  hexagonal-arch.mdc rule #3 and PR-checklist item 1 say "no framework
-    annotations / infrastructure imports in application/", which contradicts
-    kotlin-springboot.mdc (@Transactional/@Service at the use-case boundary) and
-    the code. The brief says to keep the rules/checklist sections. This plan
-    keeps them word-for-word. Should a follow-up reword #3 to "no ORM entities,
-    HTTP types or adapter/config types in application; Spring stereotypes and
-    @Transactional are allowed there; domain stays framework-free"?
-
-Q4  Adapters depend on config *Properties (TwilioWhatsAppWebhookController →
-    config.TwilioProperties, OpenAiConversationAdapter → config.OpenAiProperties).
-    None of the requested rules covers adapter → config, so the arch test
-    allows it. OK to keep allowing it, or should it become a rule later?
-
-Q5  verify-bombus smoke as a final regression check: recommended, not decided
-    (see S9 notes). It's the lead's call whether to run it before merge.
+Resolved / deferred (recorded in docs/open-issues.md in S10, no longer open here):
+- ChatToolExecutor → ColmeiaCountProperties: resolved by S2 (field dropped).
+- verify-bombus run: decided, gate G1 after S8.
+- F-a: reword hexagonal-arch.mdc rule #3 and the first PR-checklist item to
+  allow Spring stereotypes, @Transactional and @ConfigurationProperties in
+  application (they contradict kotlin-springboot.mdc).
+- F-b: decide where the @ConfigurationProperties classes in application/
+  belong (ColmeiaCountProperties incl. its disposition logic,
+  ChatSessionProperties, ChatbotAgentProperties): move to config/ or to a
+  domain policy.
+- F-c: decide whether adapters may depend on config properties
+  (TwilioWhatsAppWebhookController → TwilioProperties,
+  OpenAiConversationAdapter → OpenAiProperties), or make it an arch rule.
 
 Risks:
 - Component scan: the moved classes stay under com.bombus, which
   scanBasePackages already covers. Slice tests @Import their beans explicitly,
   so they can't catch a missed scan. BombusApplicationTests (full context,
-  Testcontainers) and the optional verify-bombus smoke do.
+  Testcontainers) and G1 do.
 - @WebMvcTest(X::class) still auto-includes every @ControllerAdvice found by the
-  scan. With package-scoped advices that's harmless, because each advice only
-  applies to its own context's controllers.
+  scan. That's harmless with package-scoped advices.
 - Integration tests (*IntegrationTest, BombusApplicationTests, migration tests)
-  need Docker for Testcontainers. Without Docker, run
+  need Docker. Without Docker, run
   `mvn test -Dtest='!*IntegrationTest,!BombusApplicationTests,!*MigrationTest'`
   locally and rely on CI (ubuntu-latest has Docker) for the full run.
   ArchitectureTest itself needs no Docker.
+- S2 changes LLM-facing JSON and prompt text. The real model's zero-count
+  wording can only be judged by eye. G1 uses the OpenAI stub, which echoes the
+  tool JSON verbatim, so it proves the field is gone, not how the model words
+  it.
 - docs/planning/whatsapp-colmeia-count-bot.txt mentions adapter/inbound/web
-  historically. Leave it alone (it's a historical plan).
-- Unrelated stale reference noticed: docs/open-issues.md epic-5 cites
+  historically. Leave it alone.
+- Unrelated stale reference: docs/open-issues.md epic-5 cites
   src/main/kotlin/com/bombus/chatbot/domain/CountVocabulary.kt, which no longer
-  exists. Out of scope; don't fix it in this PR.
+  exists. Out of scope.
 
 --------------------------------------------------------------------------------
 6. DELIVERY PLAN (agent feed — one PR, one commit per step, in order)
 --------------------------------------------------------------------------------
 Global rules for every step:
 - After each step: `mvn -q compile` and `mvn test` green (Docker caveat in §5).
-- Moves use `git mv`. A move commit contains ONLY `git mv` + package
-  declaration edits + import edits (+ @Import class-literal reference updates in
-  tests, which are import-driven). No other code or comment changes in a move
-  commit.
-- No HTTP status, body, header, path, or log message changes anywhere.
-- Paths below are relative to the repo root; M = src/main/kotlin/com/bombus,
+- Moves use `git mv`. A move commit contains ONLY:
+  - `git mv`;
+  - package declaration edits;
+  - import edits;
+  - @Import class-literal reference updates in tests, which are import-driven.
+  No other code or comment changes in a move commit.
+- Only S2 may change chatbot-visible output. No other step changes an HTTP
+  status, body, header, path, or log message.
+- Paths below are relative to the repo root. M = src/main/kotlin/com/bombus,
   T = src/test/kotlin/com/bombus.
 
 S1  test(web): pin current problem-detail bodies before the split
-  Goal: lock the exact 403/404 problem responses so the advice split (S5) is
+  Goal: lock the exact 403/404 problem responses so the advice split (S6) is
       proven behavior-identical.
   Files:
     T/adapter/inbound/web/TwilioWhatsAppWebhookControllerTest.kt (edit, still at
       its old path)
     T/colmeia/adapter/inbound/web/MeliponarioMapControllerTest.kt (edit)
   Contracts (assertions to add; no production change):
-    - `invalid signature returns 403`: add jsonPath $.title == "Forbidden",
-      $.detail == "Request signature verification failed", $.status == 403.
-    - `missing signature returns 403`: add content type compatible with
-      application/problem+json, $.title == "Forbidden",
-      $.detail == "Request signature verification failed".
-    - `unknown yard is not found`: add content type compatible with
-      application/problem+json, $.detail == "Meliponário not found",
-      $.status == 404 (title assertion already present).
+    - `invalid signature returns 403`: add
+      - jsonPath $.title == "Forbidden";
+      - $.detail == "Request signature verification failed";
+      - $.status == 403.
+    - `missing signature returns 403`: add
+      - content type compatible with application/problem+json;
+      - $.title == "Forbidden";
+      - $.detail == "Request signature verification failed".
+    - `unknown yard is not found`: add
+      - content type compatible with application/problem+json;
+      - $.detail == "Meliponário not found";
+      - $.status == 404.
+      The title assertion is already present.
   Depends on: nothing.
   Acceptance: both test classes green against the current WebExceptionHandler.
 
-S2  test(arch): add ArchUnit guard with the rules that hold today
+S2  fix(chatbot): stop surfacing excluded disposition statuses
+  Goal: the chatbot no longer knows or tells which statuses the colmeia count
+      excludes (D-0, D-5). This also removes the only chatbot → colmeia
+      non-port dependency.
+  Files / edits:
+    - M/chatbot/application/ChatToolExecutor.kt:
+      - delete the "excludedStatusLabel" entry from the count_colmeias payload
+        (~line 137) and from the sample_colmeias payload (~line 196);
+      - delete the `countProperties: ColmeiaCountProperties` constructor
+        parameter and its import.
+      ChatToolExecutor is a @Component wired by constructor injection, so
+      there's no explicit wiring to change. config/ChatbotConfig.kt doesn't
+      reference it; confirm, don't edit.
+    - M/chatbot/adapter/outbound/external/OpenAiConversationAdapter.kt, system
+      prompt "Regras de phrasing" (~lines 223-225): the zero/error rule lists
+      the active restrictions as "(species, speciesScientificName, status)".
+      Remove `excludedStatusLabel` from that list and leave the rest of the
+      sentence and the following line ("Pode dizer que podem existir
+      colmeias com outros filtros, sem inventar totais.") unchanged.
+    - T/chatbot/application/ChatToolExecutorTest.kt:
+      - drop the countProperties named argument (~line 73) and the
+        ColmeiaCountProperties import;
+      - replace the four excludedStatusLabel assertions with
+        `json.path("excludedStatusLabel").isMissingNode`. They're in:
+        - `count_colmeias zero total includes status filter name in tool JSON`
+          (~95);
+        - `count_colmeias success payload includes scientific name and excluded
+          status label` (~169). Rename it to
+          `count_colmeias success payload includes scientific name and no
+          excluded status label`;
+        - `sample_colmeias returns bounded items with scientific names and
+          truncated flag` (~615);
+        - `sample_colmeias marks truncated when total exceeds returned` (~646).
+    - T/chatbot/application/HandleIncomingWhatsAppMessageServiceTest.kt: drop
+      the countProperties argument where ChatToolExecutor is built (~line 297)
+      and the ColmeiaCountProperties import.
+    - T/chatbot/adapter/outbound/external/OpenAiConversationAdapterTest.kt,
+      `complete request includes tools and system prompt rules` (~line 77):
+      `.contains("excludedStatusLabel")` → `.doesNotContain("excludedStatusLabel")`.
+    - .cursor/skills/verify-bombus/scripts/openai-stub.py and features/*.md:
+      checked, they don't reference excludedStatusLabel. No edit. No tool is
+      added or renamed, so no stub/feature-map sync is needed.
+    - docs/domain.md, "Soft exits vs hard delete": it doesn't mention the bot
+      naming excluded statuses, and its exclusion text already matches D-0.
+      Add one sentence stating the D-0 rule, and say it is a colmeia rule the
+      bot doesn't surface. No other doc edits in this step.
+  Contracts:
+    - count_colmeias tool JSON keys: total, species, speciesScientificName,
+      speciesAbbreviation, status, groupBy, plus perSpecies/perStatus when
+      grouped. `excludedStatusLabel` is absent (not null).
+    - sample_colmeias tool JSON keys: total, returned, limit, truncated,
+      species, speciesScientificName, speciesAbbreviation, status, items.
+      `excludedStatusLabel` is absent.
+    - ChatToolExecutor's constructor no longer takes ColmeiaCountProperties.
+    - Count totals are unchanged: CountColmeiasService and
+      ListOwnedColmeiasService aren't touched.
+  Depends on: nothing (S1 only by ordering).
+  Acceptance:
+    - `grep -rn "excludedStatusLabel" src/main/kotlin/com/bombus/chatbot` → nothing.
+    - `grep -rn "ColmeiaCountProperties" src/main/kotlin/com/bombus/chatbot` → nothing.
+    - Under src/test/kotlin/com/bombus/chatbot, excludedStatusLabel appears only
+      in the isMissingNode/doesNotContain assertions above.
+    - mvn test green.
+    - User-visible change, covered by G1 (webhook-linked-count).
+
+S3  test(arch): add ArchUnit guard with R1-R4
   Goal: put boundary enforcement in place before anything moves.
   Files:
-    pom.xml: property <archunit.version>1.4.1</archunit.version>; dependency
-      com.tngtech.archunit:archunit:${archunit.version}, <scope>test</scope>.
+    pom.xml:
+      - property <archunit.version>1.4.1</archunit.version>;
+      - dependency com.tngtech.archunit:archunit:${archunit.version},
+        <scope>test</scope>.
     T/architecture/ArchitectureTest.kt (new; package com.bombus.architecture).
-    docs/open-issues.md: new section "package-layout restructure (2026-12-05)"
-      with two 🟡 items: (1) ChatToolExecutor → ColmeiaCountProperties
-      allowlisted in ArchitectureTest, fix pending Q1
-      (src/main/kotlin/com/bombus/chatbot/application/ChatToolExecutor.kt);
-      (2) @ConfigurationProperties classes in application layer, pending Q2.
   Contracts:
-    - Classes imported once per test class: ClassFileImporter with
+    - Classes are imported once per test class: ClassFileImporter with
       ImportOption.DoNotIncludeTests over package "com.bombus".
-    - Plain JUnit 5 @Test methods calling ArchRule.check(classes). No Spring
+    - Plain JUnit 5 @Test methods call ArchRule.check(classes). No Spring
       context, no Testcontainers.
     - R1 domain purity: no classes in "com.bombus..domain.." may depend on
-      classes in "org.springframework..", "jakarta..", "javax.persistence..",
-      "org.hibernate..", "com.fasterxml.jackson..", "com.bombus..adapter..",
-      "com.bombus.config..".
+      classes in:
+      - "org.springframework..";
+      - "jakarta..";
+      - "javax.persistence..";
+      - "org.hibernate..";
+      - "com.fasterxml.jackson..";
+      - "com.bombus..adapter..";
+      - "com.bombus.config..".
     - R2 application: no classes in "com.bombus..application.." may depend on
-      classes in "com.bombus..adapter.." or "com.bombus.config..". A KDoc/
-      comment states that Spring and Jackson are deliberately allowed here
-      (kotlin-springboot.mdc) and points to the open-issues entry (Q2).
+      classes in "com.bombus..adapter.." or "com.bombus.config..". A comment
+      states that Spring and Jackson are deliberately allowed here (see
+      kotlin-springboot.mdc).
     - R3 chatbot → colmeia boundary: no classes in "com.bombus.chatbot.." may
       depend on classes in "com.bombus.colmeia.." unless the target is in
       "com.bombus.colmeia.application.port.inbound.." or
-      "com.bombus.colmeia.domain..", except for the allowlist.
-      Allowlist = a named constant of exact (origin FQN, target FQN) pairs.
-      An origin also matches its nested/synthetic classes (name == FQN or
-      startsWith "FQN$"). Initial content, exactly one pair:
-        com.bombus.chatbot.application.ChatToolExecutor →
-        com.bombus.colmeia.application.ColmeiaCountProperties
-      with a comment "TODO: see docs/open-issues.md (package-layout restructure)".
-      Any other origin, or the same origin to another target, must fail.
-    - R4 colmeia ↛ chatbot: no classes in "com.bombus.colmeia.." may depend on
-      classes in "com.bombus.chatbot..".
-    - Failure messages are ArchUnit defaults plus a .because(...) naming the
-      rule (e.g. "domain must stay framework-free (hexagonal-arch.mdc)").
-  Depends on: S1 (ordering only).
-  Acceptance: `mvn test -Dtest=ArchitectureTest` passes without Docker. Before
-      committing, temporarily confirm red→green by hand (NOT committed):
-      (a) remove the allowlist entry → R3 fails naming ChatToolExecutor →
-      ColmeiaCountProperties; (b) add an org.springframework import to a domain
-      file → R1 fails.
+      "com.bombus.colmeia.domain..". NO allowlist and no exception mechanism.
+    - R4 colmeia doesn't depend on chatbot: no classes in "com.bombus.colmeia.."
+      may depend on classes in "com.bombus.chatbot..".
+    - Each rule has a .because(...) naming it (e.g. "domain must stay
+      framework-free (hexagonal-arch.mdc)").
+  Depends on: S2. R3 would fail without it.
+  Acceptance:
+    - `mvn test -Dtest=ArchitectureTest` passes without Docker.
+    - Red→green checked by hand (NOT committed):
+      (a) re-adding a ColmeiaCountProperties parameter to ChatToolExecutor
+          fails R3;
+      (b) adding an org.springframework import to a domain file fails R1.
 
-S3  refactor(chatbot): move Twilio webhook web adapter into chatbot
+S4  refactor(chatbot): move Twilio webhook web adapter into chatbot
   Goal: chatbot owns its inbound web entry point.
   Files (git mv):
     M/adapter/inbound/web/TwilioWhatsAppWebhookController.kt
@@ -350,40 +459,44 @@ S3  refactor(chatbot): move Twilio webhook web adapter into chatbot
       import com.bombus.chatbot.adapter.inbound.web.InvalidTwilioSignatureException.
     - Moved test: add import com.bombus.adapter.inbound.web.WebExceptionHandler
       (still referenced in @Import).
-  Contracts: class names, bean names, endpoint POST /v1/whatsapp/webhook, 403
-      mapping all unchanged.
-  Depends on: S2.
-  Acceptance: `git log --follow` on the moved files shows history;
-      TwilioWhatsAppWebhookControllerTest (all 4 tests incl. S1 assertions),
-      ArchitectureTest, and BombusApplicationTests green.
+  Contracts: unchanged:
+    - class names and bean names;
+    - endpoint POST /v1/whatsapp/webhook;
+    - the 403 mapping.
+  Depends on: S3.
+  Acceptance:
+    - `git log --follow` on the moved files shows history.
+    - TwilioWhatsAppWebhookControllerTest (all 4 tests, incl. the S1
+      assertions), ArchitectureTest and BombusApplicationTests are green.
 
-S4  refactor(shared): move HealthController into shared
+S5  refactor(shared): move HealthController into shared
   Goal: the only ownerless adapter lives in shared/.
   Files (git mv):
     M/adapter/inbound/web/HealthController.kt
       → M/shared/adapter/inbound/web/HealthController.kt
     T/adapter/inbound/web/HealthControllerTest.kt
       → T/shared/adapter/inbound/web/HealthControllerTest.kt
-  Edits: package → com.bombus.shared.adapter.inbound.web in both. No other
-      change (HealthController has no com.bombus imports).
-  Contracts: GET /health → 200 {"status":"UP"}; SecurityConfig permitAll for
-      /health unchanged.
-  Depends on: S3 (ordering only).
+  Edits: package → com.bombus.shared.adapter.inbound.web in both. Nothing
+      else changes (HealthController has no com.bombus imports).
+  Contracts:
+    - GET /health → 200 {"status":"UP"};
+    - SecurityConfig permitAll for /health unchanged.
+  Depends on: S4 (ordering only).
   Acceptance: HealthControllerTest green at the new path; ArchitectureTest
       green.
 
-S5  refactor(web): split WebExceptionHandler into per-context advices
-  Goal: each context owns its HTTP error mapping; responses identical.
+S6  refactor(web): split WebExceptionHandler into per-context advices
+  Goal: each context owns its HTTP error mapping; responses stay identical.
   Files:
     NEW M/chatbot/adapter/inbound/web/ChatbotWebExceptionHandler.kt
     NEW M/colmeia/adapter/inbound/web/ColmeiaWebExceptionHandler.kt
     DELETE (git rm) M/adapter/inbound/web/WebExceptionHandler.kt
     EDIT T/chatbot/adapter/inbound/web/TwilioWhatsAppWebhookControllerTest.kt:
-      @Import WebExceptionHandler::class → ChatbotWebExceptionHandler::class;
-      drop the com.bombus.adapter.inbound.web import.
+      - @Import WebExceptionHandler::class → ChatbotWebExceptionHandler::class;
+      - drop the com.bombus.adapter.inbound.web import.
     EDIT T/colmeia/adapter/inbound/web/MeliponarioMapControllerTest.kt:
-      @Import WebExceptionHandler::class → ColmeiaWebExceptionHandler::class;
-      drop the com.bombus.adapter.inbound.web import.
+      - @Import WebExceptionHandler::class → ColmeiaWebExceptionHandler::class;
+      - drop the com.bombus.adapter.inbound.web import.
   Contracts:
     ChatbotWebExceptionHandler
       - @RestControllerAdvice(basePackageClasses = [TwilioWhatsAppWebhookController::class])
@@ -397,18 +510,20 @@ S5  refactor(web): split WebExceptionHandler into per-context advices
         fun handleMeliponarioNotFound(ex, request: HttpServletRequest): ProblemDetail
       - Response: 404, title "Not Found", detail "Meliponário not found".
       - Log: INFO, "Meliponário not found for {}: {}" (requestURI, ex.message).
-    Both: logger via LoggerFactory.getLogger(javaClass); KDoc one line saying
-      which context's exceptions it maps. No @Order needed (no overlapping
-      exception types).
-  Depends on: S3 (InvalidTwilioSignatureException location), S1 (pinned bodies).
-  Acceptance: S1-pinned assertions green unchanged in
-      TwilioWhatsAppWebhookControllerTest (`invalid signature returns 403`,
-      `missing signature returns 403`) and MeliponarioMapControllerTest
-      (`unknown yard is not found`); BombusApplicationTests green (proves no
-      bean-name clash in the full context); ArchitectureTest green (R4: colmeia
-      advice doesn't touch chatbot).
+    Both:
+      - logger via LoggerFactory.getLogger(javaClass);
+      - a one-line KDoc saying which context's exceptions it maps;
+      - no @Order (no overlapping exception types).
+  Depends on: S4 (InvalidTwilioSignatureException location), S1 (pinned bodies).
+  Acceptance:
+    - The S1-pinned assertions stay green, unchanged:
+      - TwilioWhatsAppWebhookControllerTest: `invalid signature returns 403`,
+        `missing signature returns 403`;
+      - MeliponarioMapControllerTest: `unknown yard is not found`.
+    - BombusApplicationTests green (no bean-name clash).
+    - ArchitectureTest green.
 
-S6  chore(arch): remove legacy layer-first scaffolding
+S7  chore(arch): remove legacy layer-first scaffolding
   Goal: no com.bombus.{adapter,application,domain} trees left.
   Files (git rm; these are tracked today):
     M/adapter/README.md
@@ -426,41 +541,75 @@ S6  chore(arch): remove legacy layer-first scaffolding
     T/adapter/.gitkeep
     T/application/.gitkeep
     T/domain/.gitkeep
-  Keep: M/config/README.md (accurate, describes the composition root);
-      src/main/resources/.gitkeep (unrelated).
-  Contracts: none (no code).
-  Depends on: S3, S4, S5 (dirs must hold no .kt files).
-  Acceptance: `find src/main/kotlin/com/bombus/{adapter,application,domain}
+  Keep:
+    - M/config/README.md (accurate);
+    - src/main/resources/.gitkeep (unrelated).
+  Contracts: none.
+  Depends on: S4, S5, S6.
+  Acceptance:
+    - `find src/main/kotlin/com/bombus/{adapter,application,domain}
       src/test/kotlin/com/bombus/{adapter,application,domain}` finds nothing
-      (also delete empty dirs left in the working tree); `git ls-files` shows no
-      path under those six roots; build green.
+      (remove the leftover empty dirs too).
+    - `git ls-files` shows no path under those six roots.
+    - Build green.
 
-S7  test(arch): enforce shared independence and no legacy packages
+S8  test(arch): enforce shared independence and no legacy packages
   Goal: lock in the new layout.
   Files: T/architecture/ArchitectureTest.kt (edit).
   Contracts (add):
     - R5 shared independence: no classes in "com.bombus.shared.." may depend on
       classes in "com.bombus.chatbot.." or "com.bombus.colmeia..".
     - R6 no legacy packages: no classes may reside in "com.bombus.adapter..",
-      "com.bombus.application..", or "com.bombus.domain.." (these patterns are
-      anchored at com.bombus, so they don't match com.bombus.colmeia.domain etc.).
-    - Do not set allowEmptyShould. R5's subject (HealthController) exists now.
-  Depends on: S4, S6.
-  Acceptance: ArchitectureTest green. Red→green checked by hand, not
-      committed: a throwaway class in com.bombus.domain fails R6; a throwaway
-      import of a colmeia type in HealthController fails R5.
+      "com.bombus.application.." or "com.bombus.domain..".
+    - Do not set allowEmptyShould.
+  Depends on: S5, S7.
+  Acceptance:
+    - ArchitectureTest green.
+    - Red→green checked by hand (not committed):
+      - a throwaway class in com.bombus.domain fails R6;
+      - a throwaway colmeia import in HealthController fails R5.
 
-S8  docs(rules): rewrite hexagonal-arch.mdc to the real layout
+G1  VERIFY GATE (verify-bombus; acceptance gate, NOT a commit)
+  When: after S8 (last code step), before S9.
+  Run once, on a disposable instance with the OpenAI stub, following the
+  verify-bombus skill. Features under .cursor/skills/verify-bombus/features/:
+    - health: health-up, health-no-auth.
+    - webhook-signature-reject: sig-missing, sig-invalid, sig-problem-json.
+      The log-excerpt step still matches "Rejected webhook request".
+    - webhook-linked-count: count-plain, with at least one seeded hive in
+      perdida or vendida. Assert:
+      - the total excludes disposed hives (as today);
+      - the TwiML reply contains neither "excludedStatusLabel" nor
+        "perdida"/"vendida". The stub's tool-result reply echoes the tool JSON
+        ("Ok. Resultado da ferramenta: …"), so this proves the field is gone.
+    - meliponario-map:
+      - member-read 200;
+      - unknown-id-404 and non-member-404 as problem+json, title "Not Found";
+      - identity-401 must still show today's known 403 (the /error dispatch
+        path is untouched).
+  Pass: every listed sub-feature behaves as described, with artifacts under
+      .cursor/skills/verify-bombus/artifacts/<feature-id>/.
+  Fail: fix in the step that caused it, then re-run G1. Don't start S9 until
+      it passes.
+  No recipe edits are needed. If the verifier finds a recipe statement made
+  stale by S2, fix it in S10.
+
+S9  docs(rules): rewrite hexagonal-arch.mdc to the real layout
   Goal: the canonical rule describes and points to the enforced structure.
-  Files: .cursor/rules/hexagonal-arch.mdc (CLAUDE.md @-includes it; edit only
-      here).
+  Files: .cursor/rules/hexagonal-arch.mdc. CLAUDE.md @-includes it, so edit
+      only here.
   Contracts (content):
-    - KEEP word-for-word: front matter, title, "Core Principle", "Layers",
-      "Rules" 1-8, "Testing", "Pull Request Checklist" (see Q3 about #3). The
-      only allowed in-place edits are path tokens: `config/` stays; any
-      `in/`/`out/` naming becomes `inbound/`/`outbound/`.
-    - REPLACE "Suggested Folder Structure" with "Package Structure": the Kotlin
-      tree
+    - KEEP word-for-word:
+      - front matter and title;
+      - "Core Principle";
+      - "Layers";
+      - "Rules" 1-8;
+      - "Testing";
+      - "Pull Request Checklist".
+      The rule #3 rewording is deferred (follow-up F-a). The only allowed
+      in-place edits are path tokens: `in/` → `inbound/`, `out/` → `outbound/`.
+    - REPLACE "Suggested Folder Structure" with "Package Structure", the Kotlin
+      tree:
         com.bombus.<context>/
           domain/
           application/            # use-case services
@@ -472,76 +621,87 @@ S8  docs(rules): rewrite hexagonal-arch.mdc to the real layout
             outbound/external/    # third-party clients (e.g. OpenAI)
         com.bombus.shared/adapter/inbound/web/   # ownerless cross-cutting adapters (health)
         com.bombus.config/        # composition root
-      plus one line saying tests mirror this tree, except
+      Add one line saying tests mirror this tree, except
       com.bombus.architecture.
-    - ADD "Bounded contexts": one short tree each for colmeia (hives, status
-      history, location, codes, counts, meliponário map; owns
-      MeliponarioMapController + ColmeiaWebExceptionHandler) and chatbot
-      (WhatsApp conversation, session, OpenAI agent + tools; owns
-      TwilioWhatsAppWebhookController, TwilioSignatureValidator,
-      ChatbotWebExceptionHandler). Cross-context rule: depend on another
-      context only through its application.port.inbound and domain types.
-      Current direction is chatbot → colmeia only; colmeia never depends on
-      chatbot.
-    - ADD "Where shared web/security code lives": security (SecurityConfig,
-      CORS) and all *Config/*Properties wiring in config/; context-owned
-      controllers and @RestControllerAdvice inside the context, scoped with
-      basePackageClasses; shared/ only for adapters no context owns. shared/
-      holds no domain logic, no context-specific types, and never depends on a
-      context ("not a junk drawer"; if a context would own it, it goes there).
+    - ADD "Bounded contexts", one short tree each:
+      - colmeia: hives, status history, location, codes, counts, meliponário
+        map. Owns MeliponarioMapController and ColmeiaWebExceptionHandler, and
+        owns the disposition-status rule (D-0).
+      - chatbot: WhatsApp conversation, session, OpenAI agent + tools. Owns
+        TwilioWhatsAppWebhookController, TwilioSignatureValidator and
+        ChatbotWebExceptionHandler.
+      Cross-context rule: depend on another context only through its
+      application.port.inbound and domain types. Current direction is
+      chatbot → colmeia only. A context's business rules (e.g. which statuses
+      a count excludes) are not mirrored or surfaced by another context.
+    - ADD "Where shared web/security code lives":
+      - security (SecurityConfig, CORS) and all *Config/*Properties wiring
+        live in config/;
+      - context-owned controllers and @RestControllerAdvice live inside the
+        context, scoped with basePackageClasses;
+      - shared/ is only for adapters no context owns. It holds no domain logic
+        and no context-specific types, and never depends on a context ("not a
+        junk drawer").
     - ADD "Enforcement": src/test/kotlin/com/bombus/architecture/ArchitectureTest.kt
-      (ArchUnit) enforces R1-R6. Known allowlisted exception:
-      ChatToolExecutor → ColmeiaCountProperties (docs/open-issues.md). Spring
-      stereotypes/@Transactional/@ConfigurationProperties in application are
-      not test-enforced (see kotlin-springboot.mdc).
-  Depends on: S7.
-  Acceptance: no "Suggested Folder Structure", no `port/in`, `port/out`,
-      `adapter/in`, `adapter/out` tokens left; every package named in the file
-      exists in src/main/kotlin; mvn test unaffected.
+      (ArchUnit) enforces R1-R6, with no allowlist. Spring stereotypes,
+      @Transactional and @ConfigurationProperties in application are not
+      test-enforced (see kotlin-springboot.mdc and the open-issues follow-ups).
+  Depends on: G1.
+  Acceptance:
+    - No "Suggested Folder Structure" and no `port/in`, `port/out`,
+      `adapter/in` or `adapter/out` tokens left.
+    - Every package named in the file exists in src/main/kotlin.
 
-S9  docs: align CLAUDE.md, open-issues and planning index with the new layout
-  Goal: no doc points at com.bombus.adapter.inbound.web.
+S10 docs: CLAUDE.md, open-issues follow-ups, planning index
+  Goal: docs match the new layout, and the deferred decisions are tracked.
   Files / edits:
-    - CLAUDE.md "Layout": replace the `adapter/inbound/web/` bullet with
-      `shared/` — ownerless cross-cutting adapters only (health). Extend the
-      chatbot bullet: "… + Twilio webhook controller, signature validator, its
-      exception advice (adapter/inbound/web)". Extend the colmeia bullet:
-      "… map controller + its exception advice". Mention the arch test in one
-      line: "Boundaries enforced by
-      src/test/kotlin/com/bombus/architecture/ArchitectureTest.kt".
-    - docs/open-issues.md: no existing entry cites a moved path (the D-3 entry
-      names TwilioWhatsAppWebhookController by class only, still valid). Only
-      confirm; the S2 entries are already there.
-    - docs/domain.md: names com.bombus.colmeia / com.bombus.chatbot only; no
-      change needed. Confirm.
-    - .claude/agents/*.md, .claude/skills/**, .cursor/skills/**: the grep for
-      `adapter/inbound/web|adapter\.inbound\.web|HealthController|
-      TwilioWhatsAppWebhookController|WebExceptionHandler` finds only
-      class-name mentions (.cursor/skills/verify-bombus/SKILL.md line ~56,
-      scripts/sign-twilio.py docstring → TwilioWhatsAppWebhookControllerTest),
-      which stay valid. No edits unless the re-run grep at implementation
-      time finds a path.
-    - docs/planning/README.md: the entry for this plan is added during Refine;
-      the implementer fills in commit hashes / PR number in that row.
-  Depends on: S8.
-  Acceptance: `grep -rn "com.bombus.adapter\|com/bombus/adapter"` over
-      CLAUDE.md, .cursor, .claude, docs (excluding
-      docs/planning/whatsapp-colmeia-count-bot.txt and this plan) returns
-      nothing; mvn test green.
+    - CLAUDE.md "Layout":
+      - replace the `adapter/inbound/web/` bullet with a `shared/` bullet:
+        ownerless cross-cutting adapters only (health);
+      - extend the chatbot bullet: "… + Twilio webhook controller, signature
+        validator, its exception advice (adapter/inbound/web)";
+      - extend the colmeia bullet: "… map controller + its exception advice";
+      - add one line: "Boundaries enforced by
+        src/test/kotlin/com/bombus/architecture/ArchitectureTest.kt".
+    - docs/open-issues.md: new section
+      "## package-layout restructure — deferred (2026-12-05)" with three items:
+      - [ ] 🟡 (F-a) Reword hexagonal-arch.mdc rule #3 + first PR-checklist
+            item to allow Spring stereotypes/@Transactional/
+            @ConfigurationProperties in application. Today they contradict
+            kotlin-springboot.mdc (.cursor/rules/hexagonal-arch.mdc).
+      - [ ] 🟡 (F-b) Decide where the @ConfigurationProperties classes in
+            application/ belong: ColmeiaCountProperties (incl. its disposition
+            logic releasesCode/isDispositionStatus, used by colmeia services
+            and MeliponarioMapAdapter), ChatSessionProperties,
+            ChatbotAgentProperties. Options: move to config/, or a domain
+            policy type built in config/.
+      - [ ] 🟢 (F-c) Decide whether adapters may depend on config properties
+            (TwilioWhatsAppWebhookController → TwilioProperties,
+            OpenAiConversationAdapter → OpenAiProperties), or make it an
+            ArchitectureTest rule.
+      If Q1 is still unanswered at merge time, add it as a fourth item:
+      "[ ] 🟡 (Q1) groupBy breakdowns include perdida/vendida
+      (CountColmeiasService.breakdown); confirm against the counting product
+      rule".
+      No existing entry cites a moved path. Confirm only.
+    - docs/domain.md: already aligned in S2. Confirm only.
+    - .claude/agents/*.md, .claude/skills/**, .cursor/skills/**: re-run the
+      grep for `adapter/inbound/web|adapter\.inbound\.web|HealthController|
+      TwilioWhatsAppWebhookController|WebExceptionHandler`. At refine time it
+      found only class-name mentions (verify-bombus SKILL.md, sign-twilio.py
+      docstring), which stay valid. Edit only real paths.
+    - docs/planning/README.md: fill in commit hashes / PR number in this plan's
+      row.
+  Depends on: S9.
+  Acceptance:
+    - `grep -rn "com.bombus.adapter\|com/bombus/adapter"` over CLAUDE.md,
+      .cursor, .claude and docs returns nothing. Exclude
+      docs/planning/whatsapp-colmeia-count-bot.txt and this plan.
+    - The open-issues section exists with F-a, F-b, F-c.
+    - mvn test green.
 
 Verification for the PR as a whole:
-- Required: `mvn test` green. That's the full suite incl. Testcontainers
+- `mvn test` green at every commit. That includes the Testcontainers
   integration tests, which need Docker (CI has it). ArchitectureTest runs
   without Docker.
-- Recommended, not decided (Q5): a final verify-bombus smoke, because slice
-  tests @Import beans explicitly and can't prove real scan + dispatch of moved
-  controllers/advices. Feature ids: `health` (health-up, health-no-auth),
-  `webhook-signature-reject` (sig-missing, sig-invalid, sig-problem-json; its
-  log-excerpt step still matches "Rejected webhook request"),
-  `webhook-linked-count` (count-plain: signed happy path → TwiML),
-  `meliponario-map` (member-read 200, unknown-id-404 and non-member-404
-  problem+json; identity-401 must still show today's known 403, since the
-  /error dispatch path is untouched). Files under
-  .cursor/skills/verify-bombus/features/. No new recipe needed: endpoints,
-  bodies and log messages are unchanged.
-- No chatbot tool is added or renamed, so openai-stub.py needs no sync.
+- G1 passed (artifacts recorded) before S9.
