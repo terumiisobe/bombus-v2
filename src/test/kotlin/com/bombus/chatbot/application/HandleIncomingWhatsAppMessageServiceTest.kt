@@ -40,7 +40,6 @@ import com.bombus.colmeia.application.port.inbound.RecordColmeiaStatusCommand
 import com.bombus.colmeia.application.port.inbound.RecordColmeiaStatusUseCase
 import com.bombus.colmeia.application.port.inbound.ReleaseColmeiaCodeCommand
 import com.bombus.colmeia.application.port.inbound.ReleaseColmeiaCodeUseCase
-import com.bombus.colmeia.application.ColmeiaCountProperties
 import com.bombus.colmeia.domain.LocalizacaoReading
 import com.bombus.colmeia.domain.ColmeiaCount
 import com.bombus.colmeia.domain.ColmeiaStatusHistoryEntry
@@ -294,7 +293,6 @@ class HandleIncomingWhatsAppMessageServiceTest {
             recordColmeiaLocation = NoopRecordLocation,
             releaseColmeiaCode = NoopReleaseCode,
             objectMapper = objectMapper,
-            countProperties = ColmeiaCountProperties(defaultExcludedStatuses = listOf("perdida", "vendida")),
         )
         return HandleIncomingWhatsAppMessageService(
             resolveCustomer = FakeResolveCustomer(resolution),

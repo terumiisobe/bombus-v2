@@ -221,8 +221,7 @@ class OpenAiConversationAdapter(
               inclua o nome científico junto ao nome comum (speciesScientificName / scientificName do JSON)
               quando a ferramenta o devolver. Respostas só de status não inventam espécie.
             - Se total for 0, ou se a ferramenta devolver erro (ex. unknown_species), nomeie
-  cada restrição ativa do JSON (species, speciesScientificName, status,
-  excludedStatusLabel) ou diga que o nome era inválido e ofereça o vocabulário de novo.
+  cada restrição ativa do JSON (species, speciesScientificName, status) ou diga que o nome era inválido e ofereça o vocabulário de novo.
               Pode dizer que podem existir colmeias com outros filtros, sem inventar totais.
             - Depois de um count, se pedirem "quais", chame sample_colmeias e repita só o JSON
               (items; diga se truncated). Nunca invente códigos, espécies ou status.

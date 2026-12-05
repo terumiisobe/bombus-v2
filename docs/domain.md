@@ -51,6 +51,8 @@ Names in `status_colmeia` after all migrations (V2–V5):
   (system prompt in `OpenAiConversationAdapter`, `DELETE_COLMEIA_DEF`) and after one confirmation, never to mark perdida/vendida. On the first delete
   confirmation in a conversation it mentions perdida/vendida as an alternative once. Deleting an already
   perdida/vendida hive uses the same flow.
+- Product rule (D-0): counting colmeias (all) returns only actual bee hives; perdida/vendida are retrieved only when
+  searched by that specific status. This is a colmeia rule; the bot does not surface which statuses were left out.
 
 ## Colmeia code rules
 
