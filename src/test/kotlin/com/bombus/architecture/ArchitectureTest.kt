@@ -79,4 +79,31 @@ class ArchitectureTest {
             .because("colmeia is the core context; chatbot is a consumer of it (hexagonal-arch.mdc)")
             .check(classes)
     }
+
+    @Test
+    fun `R5 shared depends on no context`() {
+        noClasses()
+            .that().resideInAPackage("com.bombus.shared..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                "com.bombus.colmeia..",
+                "com.bombus.chatbot..",
+            )
+            .because("shared is a leaf: contexts depend on it, never the reverse (hexagonal-arch.mdc)")
+            .check(classes)
+    }
+
+    // Deliberately no `that()` clause: with the legacy packages gone, a `that()` filter would match
+    // nothing and trip ArchUnit's failOnEmptyShould. Scanning all classes keeps the rule non-vacuous
+    // without allowEmptyShould.
+    @Test
+    fun `R6 no classes live in legacy top-level packages`() {
+        noClasses()
+            .should().resideInAnyPackage(
+                "com.bombus.adapter..",
+                "com.bombus.application..",
+                "com.bombus.domain..",
+            )
+            .because("code lives under a bounded context or shared; the layer-first layout is retired")
+            .check(classes)
+    }
 }
