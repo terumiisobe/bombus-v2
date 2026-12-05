@@ -1,6 +1,5 @@
 package com.bombus.chatbot.adapter.inbound.web
 
-import com.bombus.adapter.inbound.web.WebExceptionHandler
 import com.bombus.chatbot.application.port.inbound.HandleIncomingWhatsAppMessageUseCase
 import com.bombus.chatbot.application.port.inbound.IncomingMessage
 import com.bombus.config.BombusApplication
@@ -27,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec
     TwilioConfig::class,
     SecurityConfig::class,
     TwilioSignatureValidator::class,
-    WebExceptionHandler::class,
+    ChatbotWebExceptionHandler::class,
 )
 @TestPropertySource(
     properties = [

@@ -1,6 +1,5 @@
 package com.bombus.colmeia.adapter.inbound.web
 
-import com.bombus.adapter.inbound.web.WebExceptionHandler
 import com.bombus.colmeia.application.port.inbound.GetMeliponarioMapQuery
 import com.bombus.colmeia.application.port.inbound.GetMeliponarioMapUseCase
 import com.bombus.colmeia.domain.ColmeiaCommandError
@@ -26,7 +25,7 @@ import java.time.LocalDate
 
 @WebMvcTest(MeliponarioMapController::class)
 @ContextConfiguration(classes = [BombusApplication::class])
-@Import(SecurityConfig::class, WebExceptionHandler::class)
+@Import(SecurityConfig::class, ColmeiaWebExceptionHandler::class)
 class MeliponarioMapControllerTest(
     @Autowired private val mockMvc: MockMvc,
 ) {
