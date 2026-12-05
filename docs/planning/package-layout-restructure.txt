@@ -146,7 +146,14 @@ D-0  PRODUCT RULE (human decision, recorded verbatim-ish)
   the exclusion. So there is no count behavior change in this PR. What changes
   is only that the chatbot stops telling the user which statuses were left out
   (it never had any business knowing).
-  Caveat: groupBy breakdowns apply NO default exclusion today (see §5, Q1).
+  Breakdowns (human decision 2026-12-05, resolves former Q1):
+    - groupBy includes STATUS → no default exclusion. perdida/vendida appear
+      as their own status rows, so they are shown separately (today's
+      behavior, kept).
+    - groupBy is SPECIES only and no status is named → apply the same default
+      exclusion as a plain count (per-species rows and total count only
+      actual hives). Behavior change, delivered in S2b.
+    - A named status (query.statusId) always replaces the exclusion, as today.
 
 D-1  Architecture test library: ArchUnit vs Konsist
   ArchUnit works on compiled bytecode. It sees every real dependency (imports,
@@ -245,19 +252,8 @@ D-6  Spring in the application layer
 --------------------------------------------------------------------------------
 5. RISKS & OPEN QUESTIONS
 --------------------------------------------------------------------------------
-Open question (needs a human call; this plan does NOT change behavior for it):
-
-Q1  groupBy breakdowns vs the product rule (D-0).
-    CountColmeiasService.breakdown() deliberately applies NO default exclusion
-    (code comment: "A breakdown shows every subgroup"). The verify recipe
-    webhook-linked-count.md (Gotchas) documents the same. So "how many colmeias
-    per species?" today includes perdida/vendida hives, both in the subgroup
-    counts and in the summed total. That reads as conflicting with "Counting
-    colmeias (all) returns only actual bee hives".
-    Should breakdowns also exclude dispositions unless a status is named? A
-    per-status breakdown would then lose its perdida/vendida rows. This would
-    be a colmeia-only behavior change and needs its own step or PR. Not done
-    here.
+No open questions remain. Q1 (groupBy breakdowns vs D-0) was answered by the
+human and is delivered in S2b.
 
 Resolved / deferred (recorded in docs/open-issues.md in S10, no longer open here):
 - ChatToolExecutor → ColmeiaCountProperties: resolved by S2 (field dropped).
@@ -398,6 +394,36 @@ S2  fix(chatbot): stop surfacing excluded disposition statuses
     - Under src/test/kotlin/com/bombus/chatbot, excludedStatusLabel appears only
       in the isMissingNode/doesNotContain assertions above.
     - mvn test green.
+    - User-visible change, covered by G1 (webhook-linked-count).
+
+S2b fix(colmeia): exclude disposition statuses from species-only breakdowns
+  Goal: apply D-0 to grouped counts. A breakdown that does not separate
+      statuses counts only actual hives.
+  Files:
+    - src/main/kotlin/com/bombus/colmeia/application/CountColmeiasService.kt:
+      in breakdown(), when query.statusId == null and CountDimension.STATUS
+      is NOT in query.groupBy, build the filter with
+      excludeStatusIds = defaultExcludedIds() (as toFilter() does). Otherwise
+      keep today's filter. Replace the "A breakdown shows every subgroup"
+      comment with the D-0 rule.
+    - colmeia/adapter/outbound/persistence/ColmeiaCountAdapter.kt: only if
+      breakdownBySpecies does not already honour
+      ColmeiaCountFilter.excludeStatusIds. Check first; extend the SQL and
+      the integration test if needed.
+    - src/test/.../colmeia/application/CountColmeiasServiceTest.kt: cases for
+      species-only (excludes), status (no exclusion), species+status (no
+      exclusion), species-only + explicit statusId (no exclusion, include).
+    - ColmeiaCountAdapterIntegrationTest: a species breakdown with an
+      exclusion filter, if the adapter changed.
+    - .cursor/skills/verify-bombus/features/webhook-linked-count.md: update
+      the Gotchas line saying breakdowns apply no default exclusion.
+    - docs/domain.md: extend the D-0 sentence added in S2 with the breakdown
+      rule.
+  Contracts: CountColmeiasUseCase signature unchanged. ColmeiaCount shape
+      unchanged. Only species-only breakdown numbers change.
+  Depends on: S2 (ordering only; docs/domain.md sentence).
+  Acceptance:
+    - mvn test green (integration tests need Docker).
     - User-visible change, covered by G1 (webhook-linked-count).
 
 S3  test(arch): add ArchUnit guard with R1-R4
@@ -582,6 +608,8 @@ G1  VERIFY GATE (verify-bombus; acceptance gate, NOT a commit)
       - the TwiML reply contains neither "excludedStatusLabel" nor
         "perdida"/"vendida". The stub's tool-result reply echoes the tool JSON
         ("Ok. Resultado da ferramenta: …"), so this proves the field is gone.
+      - a per-species breakdown excludes the disposed hive (S2b), and a
+        per-status breakdown still lists it under its own status row.
     - meliponario-map:
       - member-read 200;
       - unknown-id-404 and non-member-404 as problem+json, title "Not Found";
@@ -679,10 +707,6 @@ S10 docs: CLAUDE.md, open-issues follow-ups, planning index
             (TwilioWhatsAppWebhookController → TwilioProperties,
             OpenAiConversationAdapter → OpenAiProperties), or make it an
             ArchitectureTest rule.
-      If Q1 is still unanswered at merge time, add it as a fourth item:
-      "[ ] 🟡 (Q1) groupBy breakdowns include perdida/vendida
-      (CountColmeiasService.breakdown); confirm against the counting product
-      rule".
       No existing entry cites a moved path. Confirm only.
     - docs/domain.md: already aligned in S2. Confirm only.
     - .claude/agents/*.md, .claude/skills/**, .cursor/skills/**: re-run the

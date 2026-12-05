@@ -24,13 +24,14 @@ Index built from `git log` on `main`. "PR" numbers come from `(#n)` in subjects 
 ## package-layout-restructure.txt (plan exists, not yet implemented)
 
 Refactor to feature-first contexts with layer-first insides: chatbot stops surfacing excluded disposition statuses,
+species-only breakdowns exclude perdida/vendida (S2b),
 Twilio web code into `chatbot`, health into `shared`, per-context exception advices, legacy
 `com.bombus.{adapter,application,domain}` scaffolding removed, ArchUnit guard, verify gate, `hexagonal-arch.mdc`
-rewritten. One PR, steps S1-S10 plus verify gate G1.
+rewritten. One PR, steps S1-S10 (plus S2b) and verify gate G1.
 
 | Step | What | Commits | PR |
 |---|---|---|---|
-| S1-S10 (+G1) | see plan section 6 | TBD | TBD |
+| S1-S10, S2b (+G1) | see plan section 6 | TBD | TBD |
 
 ## Later work (no plan document committed)
 
