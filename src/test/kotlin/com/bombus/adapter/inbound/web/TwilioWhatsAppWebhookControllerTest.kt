@@ -105,6 +105,9 @@ class TwilioWhatsAppWebhookControllerTest(
         }.andExpect {
             status { isForbidden() }
             content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
+            jsonPath("$.title") { value("Forbidden") }
+            jsonPath("$.detail") { value("Request signature verification failed") }
+            jsonPath("$.status") { value(403) }
         }
     }
 
@@ -117,6 +120,9 @@ class TwilioWhatsAppWebhookControllerTest(
             params.forEach { (k, v) -> param(k, v) }
         }.andExpect {
             status { isForbidden() }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
+            jsonPath("$.title") { value("Forbidden") }
+            jsonPath("$.detail") { value("Request signature verification failed") }
         }
     }
 

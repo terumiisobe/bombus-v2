@@ -13,6 +13,7 @@ import org.mockito.BDDMockito.given
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.hamcrest.Matchers.containsString
@@ -107,7 +108,10 @@ class MeliponarioMapControllerTest(
             header(MeliponarioMapController.USER_ID_HEADER, "1")
         }.andExpect {
             status { isNotFound() }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
             jsonPath("$.title") { value("Not Found") }
+            jsonPath("$.detail") { value("Meliponário not found") }
+            jsonPath("$.status") { value(404) }
         }
     }
 
