@@ -1,4 +1,4 @@
-package com.bombus.adapter.inbound.web
+package com.bombus.shared.adapter.inbound.web
 
 import com.bombus.config.BombusApplication
 import com.bombus.config.SecurityConfig
