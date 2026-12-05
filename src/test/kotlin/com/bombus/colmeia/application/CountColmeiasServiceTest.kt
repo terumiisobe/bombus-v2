@@ -135,7 +135,7 @@ class CountColmeiasServiceTest {
     }
 
     @Test
-    fun `per-species breakdown returns all groups without the default exclusion`() {
+    fun `species-only breakdown applies the default exclusion`() {
         val species = listOf(
             SpeciesCount(speciesId = 1, abbreviation = "JT", commonName = "Jataí", count = 3),
             SpeciesCount(speciesId = 2, abbreviation = "EM", commonName = "Mirim emerina", count = 2),
@@ -148,8 +148,40 @@ class CountColmeiasServiceTest {
         assertEquals(species, result.perSpecies)
         assertEquals(null, result.perStatus)
         assertEquals(5, result.total)
-        assertEquals(null, port.lastFilter?.includeStatusId)
-        assertTrue(port.lastFilter?.excludeStatusIds?.isEmpty() == true)
+        assertEquals(
+            ColmeiaCountFilter(speciesId = null, includeStatusId = null, excludeStatusIds = setOf(perdidaId, vendidaId)),
+            port.lastFilter,
+        )
+    }
+
+    @Test
+    fun `species-only breakdown with an explicit status includes only that status`() {
+        val port = RecordingCountPort(perSpecies = emptyList())
+        val service = service(port)
+
+        service.count(
+            CountColmeiasQuery(userId = OWNER, statusId = 3, groupBy = setOf(CountDimension.SPECIES)),
+        )
+
+        assertEquals(
+            ColmeiaCountFilter(speciesId = null, includeStatusId = 3, excludeStatusIds = emptySet()),
+            port.lastFilter,
+        )
+    }
+
+    @Test
+    fun `species and status breakdown applies no default exclusion`() {
+        val port = RecordingCountPort()
+        val service = service(port)
+
+        service.count(
+            CountColmeiasQuery(userId = OWNER, groupBy = setOf(CountDimension.SPECIES, CountDimension.STATUS)),
+        )
+
+        assertEquals(
+            ColmeiaCountFilter(speciesId = null, includeStatusId = null, excludeStatusIds = emptySet()),
+            port.lastFilter,
+        )
     }
 
     @Test
@@ -215,7 +247,7 @@ class CountColmeiasServiceTest {
     }
 
     @Test
-    fun `breakdown narrows by an explicit species filter without default exclusion`() {
+    fun `status breakdown narrows by an explicit species filter without default exclusion`() {
         val port = RecordingCountPort(perStatus = emptyList())
         val service = service(port)
 

@@ -26,10 +26,16 @@ class CountColmeiasService(
     private fun plainCount(query: CountColmeiasQuery): ColmeiaCount =
         ColmeiaCount(total = countPort.countByOwner(query.userId, toFilter(query)))
 
-    // A breakdown shows every subgroup, so it applies no default exclusion; only the
-    // explicit species/status filters from the query narrow the population.
+    // Breakdowns follow the same rule as plain counts (only actual hives, no perdida/vendida)
+    // unless they separate statuses: a named status replaces the default exclusion, and a
+    // breakdown that includes STATUS applies none, so disposition statuses show as their own rows.
     private fun breakdown(query: CountColmeiasQuery): ColmeiaCount {
-        val filter = ColmeiaCountFilter(speciesId = query.speciesId, includeStatusId = query.statusId)
+        val filter =
+            if (query.statusId == null && CountDimension.STATUS !in query.groupBy) {
+                toFilter(query)
+            } else {
+                ColmeiaCountFilter(speciesId = query.speciesId, includeStatusId = query.statusId)
+            }
         val perSpecies: List<SpeciesCount>? =
             if (CountDimension.SPECIES in query.groupBy) countPort.breakdownBySpecies(query.userId, filter) else null
         val perStatus: List<StatusCount>? =
