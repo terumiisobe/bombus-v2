@@ -1,5 +1,6 @@
 package com.bombus.adapter.inbound.web
 
+import com.bombus.chatbot.adapter.inbound.web.InvalidTwilioSignatureException
 import com.bombus.colmeia.domain.ColmeiaCommandError
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
