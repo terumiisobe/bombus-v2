@@ -38,27 +38,53 @@ Adapters → Ports → Application → Domain
 - **Driven adapters:** implement outbound ports against concrete tech (database repositories, HTTP clients, queue producers, file systems).
 - All framework, ORM, and SDK code lives here.
 
-## Suggested Folder Structure
+## Package Structure
 
 ```
-src/
+com.bombus.<context>/
   domain/
-    model/
-    service/
-  application/
-    port/
-      in/        # driving ports (use case interfaces)
-      out/       # driven ports (repository, gateway interfaces)
-    usecase/     # use case implementations
+  application/              # use-case services
+    port/inbound/           # driving ports (use-case interfaces + their Query/Command types)
+    port/outbound/          # driven ports
   adapter/
-    in/
-      web/       # REST/GraphQL controllers
-      messaging/ # consumers
-    out/
-      persistence/
-      external/  # third-party API clients
-  config/        # wiring / dependency injection
+    inbound/web/            # controllers, web DTOs, the context's @RestControllerAdvice
+    outbound/persistence/   # JPA/JDBC adapters, entities
+    outbound/external/      # third-party clients (e.g. OpenAI)
+com.bombus.shared/adapter/inbound/web/   # ownerless cross-cutting adapters (health)
+com.bombus.config/          # composition root
 ```
+
+Tests mirror this tree, except `com.bombus.architecture`.
+
+## Bounded contexts
+
+Each context is one tree with the layout above. Layers are inside the context, not across contexts.
+
+```
+com.bombus.colmeia/    # hives, status history, location, codes, counts, meliponario map
+  domain/
+  application/{port/inbound, port/outbound}
+  adapter/{inbound/web, outbound/persistence}
+```
+
+Owns `MeliponarioMapController` and `ColmeiaWebExceptionHandler`, and owns the disposition-status rule (which statuses a count excludes).
+
+```
+com.bombus.chatbot/    # WhatsApp conversation, session, OpenAI agent + tools
+  domain/
+  application/{port/inbound, port/outbound}
+  adapter/{inbound/web, outbound/persistence, outbound/external}
+```
+
+Owns `TwilioWhatsAppWebhookController`, `TwilioSignatureValidator` and `ChatbotWebExceptionHandler`.
+
+Cross-context rule: depend on another context only through its `application.port.inbound` and `domain` types. Today's direction is chatbot -> colmeia only; colmeia never depends on chatbot. A context's business rules (e.g. which statuses a count excludes) are not mirrored or surfaced by another context.
+
+## Where shared web/security code lives
+
+- Security (`SecurityConfig`, CORS) and all `*Config` / `*Properties` wiring live in `config/`.
+- Context-owned controllers and `@RestControllerAdvice` live in that context's `adapter/inbound/web`, scoped with `basePackageClasses`.
+- `shared/` is only for adapters no context owns (e.g. `HealthController`). It holds no domain logic and no context-specific types, and never depends on a context. It is not a junk drawer.
 
 ## Rules
 
@@ -85,3 +111,7 @@ src/
 - [ ] Boundary mapping (DTO ↔ domain) is present and not bypassed.
 - [ ] Wiring added in `config/`, not inside the core.
 - [ ] Core logic covered by unit tests without infrastructure.
+
+## Enforcement
+
+`src/test/kotlin/com/bombus/architecture/ArchitectureTest.kt` (ArchUnit) enforces rules R1-R6 on every `mvn test`, with no allowlist. Spring stereotypes, `@Transactional` and `@ConfigurationProperties` in `application/` are not test-enforced (see `kotlin-springboot.mdc` and `docs/open-issues.md`).
