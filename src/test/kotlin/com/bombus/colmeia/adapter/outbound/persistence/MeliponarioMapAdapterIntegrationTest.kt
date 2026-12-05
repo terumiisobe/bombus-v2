@@ -17,6 +17,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 @Testcontainers
 @Transactional
@@ -47,6 +48,8 @@ class MeliponarioMapAdapterIntegrationTest {
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
 
+    private val testStart: Instant = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+
     private val desenvolvendoId: Long get() = statusLookup.findIdByName("desenvolvendo")!!
     private val estavelId: Long get() = statusLookup.findIdByName("estavel")!!
     private val perdidaId: Long get() = statusLookup.findIdByName("perdida")!!
@@ -74,7 +77,7 @@ class MeliponarioMapAdapterIntegrationTest {
             AppendColmeiaStatus(
                 colmeiaId = pinned.id,
                 statusId = estavelId,
-                recordedAt = Instant.parse("2026-10-09T15:00:00Z"),
+                recordedAt = later(9),
                 recordedByUserId = OWNER,
                 note = "Trocar o fundo.",
             ),
@@ -85,7 +88,7 @@ class MeliponarioMapAdapterIntegrationTest {
                 colmeiaId = pinned.id,
                 latitude = BigDecimal("-23.947800"),
                 longitude = BigDecimal("-46.986600"),
-                recordedAt = Instant.parse("2026-10-01T12:00:00Z"),
+                recordedAt = later(1),
             ),
         )
         owned.insert(
@@ -107,7 +110,7 @@ class MeliponarioMapAdapterIntegrationTest {
         assertThat(first.notes).isEqualTo("Trocar o fundo.")
         assertThat(first.latitude).isEqualByComparingTo(BigDecimal("-23.947800"))
         assertThat(first.longitude).isEqualByComparingTo(BigDecimal("-46.986600"))
-        assertThat(first.lastInspectionAt).isEqualTo(Instant.parse("2026-10-09T15:00:00Z"))
+        assertThat(first.lastInspectionAt).isEqualTo(later(9))
         val unpinned = view.hives.first { it.code == 13 }
         assertThat(unpinned.latitude).isNull()
         assertThat(unpinned.longitude).isNull()
@@ -143,14 +146,14 @@ class MeliponarioMapAdapterIntegrationTest {
                 colmeiaId = onsite.id,
                 latitude = BigDecimal("-23.900000"),
                 longitude = BigDecimal("-46.900000"),
-                recordedAt = Instant.parse("2026-10-01T12:00:00Z"),
+                recordedAt = later(1),
             ),
         )
         owned.appendStatus(
             AppendColmeiaStatus(
                 colmeiaId = onsite.id,
                 statusId = vendidaId,
-                recordedAt = Instant.parse("2026-10-10T12:00:00Z"),
+                recordedAt = later(10),
                 recordedByUserId = OWNER,
             ),
         )
@@ -187,7 +190,7 @@ class MeliponarioMapAdapterIntegrationTest {
             AppendColmeiaStatus(
                 colmeiaId = lostUnpinned.id,
                 statusId = perdidaId,
-                recordedAt = Instant.parse("2026-10-10T12:00:00Z"),
+                recordedAt = later(10),
                 recordedByUserId = OWNER,
             ),
         )
@@ -216,14 +219,14 @@ class MeliponarioMapAdapterIntegrationTest {
                 colmeiaId = sold.id,
                 latitude = BigDecimal("-23.910000"),
                 longitude = BigDecimal("-46.910000"),
-                recordedAt = Instant.parse("2026-10-01T12:00:00Z"),
+                recordedAt = later(1),
             ),
         )
         owned.appendStatus(
             AppendColmeiaStatus(
                 colmeiaId = sold.id,
                 statusId = vendidaId,
-                recordedAt = Instant.parse("2026-10-10T12:00:00Z"),
+                recordedAt = later(10),
                 recordedByUserId = OWNER,
             ),
         )
@@ -231,7 +234,7 @@ class MeliponarioMapAdapterIntegrationTest {
             AppendLocalizacaoClear(
                 userId = OWNER,
                 colmeiaId = sold.id,
-                recordedAt = Instant.parse("2026-10-15T12:00:00Z"),
+                recordedAt = later(15),
             ),
         )
 
@@ -240,6 +243,12 @@ class MeliponarioMapAdapterIntegrationTest {
         assertThat(view.farmName).isEqualTo("Meliponário Isobe")
         assertThat(view.hives).isEmpty()
     }
+
+    /**
+     * `owned.insert` stamps the initial status with the database NOW(), so every later event must be
+     * strictly after the real clock; fixed past dates would make this suite depend on today's date.
+     */
+    private fun later(days: Long): Instant = testStart.plus(days, ChronoUnit.DAYS)
 
     private fun insertUsuario(id: Long, email: String) {
         jdbcTemplate.update(
