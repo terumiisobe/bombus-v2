@@ -544,6 +544,12 @@ Risks:
 - Map API contract change (PR-A): `address` can be JSON null (key always
   present). The frontend assumes a string. Coordinate before deploying PR-A
   and call it out in its description.
+  UPDATE 2026-12-09 (PR-A pre-deploy check): the deployed frontend's
+  validator throws "address must be a string" on `address: null` and the
+  map shows "unavailable". Harmless after PR-A (no yard has a NULL address),
+  but PR-B's registration creates yards without an address, so the frontend
+  MUST accept `address: null` before PR-B is deployed. Call it out in the
+  PR-B description.
 - Irreversible migration (PR-A): V10 drops three columns and may delete
   inactive link rows (D-13). RELEASE NOTE: back up the production database
   before deploying PR-A and run the D-13 count query. A restore is the
