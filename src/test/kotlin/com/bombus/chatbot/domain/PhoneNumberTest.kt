@@ -32,4 +32,9 @@ class PhoneNumberTest {
     fun `rejects a value with non-digit characters`() {
         assertFailsWith<IllegalArgumentException> { PhoneNumber("+55 11 99999-9999") }
     }
+
+    @Test
+    fun `masked hides everything but the last four digits`() {
+        assertEquals("***1234", PhoneNumber("+5511999991234").masked())
+    }
 }

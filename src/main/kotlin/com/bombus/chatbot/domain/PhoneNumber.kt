@@ -14,6 +14,9 @@ data class PhoneNumber(val value: String) {
         require(E164.matches(value)) { "Phone number must be E.164 with a leading '+': '$value'" }
     }
 
+    /** Log-safe form: "***" plus the last 4 digits. */
+    fun masked(): String = "***" + value.takeLast(4)
+
     companion object {
         private val E164 = Regex("^\\+[1-9]\\d{6,14}$")
     }

@@ -57,7 +57,7 @@ class ResolveCustomerServiceTest {
         var calls: Int = 0
             private set
 
-        override fun findActiveByPhone(phone: PhoneNumber): Customer? {
+        override fun findByPhone(phone: PhoneNumber): Customer? {
             calls++
             return byPhone[phone.value]
         }

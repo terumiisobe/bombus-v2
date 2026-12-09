@@ -14,7 +14,7 @@ class UsuarioWhatsappLookupAdapter(
     private val repository: UsuarioWhatsappJpaRepository,
 ) : WhatsAppUserLookupPort {
 
-    override fun findActiveByPhone(phone: PhoneNumber): Customer? =
+    override fun findByPhone(phone: PhoneNumber): Customer? =
         repository.findByPhoneNumber(phone.value)?.toCustomer()
 
     private fun UsuarioWhatsappEntity.toCustomer(): Customer = Customer(

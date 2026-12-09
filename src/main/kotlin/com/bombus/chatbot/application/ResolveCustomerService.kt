@@ -19,7 +19,7 @@ class ResolveCustomerService(
 
     override fun resolve(phoneNumber: String): CustomerResolution {
         val phone = PhoneNumber(phoneNumber)
-        return when (val customer = lookupPort.findActiveByPhone(phone)) {
+        return when (val customer = lookupPort.findByPhone(phone)) {
             null -> CustomerResolution.NotLinked
             else -> CustomerResolution.Resolved(customer)
         }

@@ -11,5 +11,5 @@ import com.bombus.chatbot.domain.PhoneNumber
  */
 interface WhatsAppUserLookupPort {
 
-    fun findActiveByPhone(phone: PhoneNumber): Customer?
+    fun findByPhone(phone: PhoneNumber): Customer?
 }

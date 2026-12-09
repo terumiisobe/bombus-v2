@@ -47,7 +47,7 @@ class UsuarioWhatsappLookupAdapterIntegrationTest {
     fun `resolves a link to a mapped customer`() {
         insertWhatsappLink(id = 7, phone = "+5511999999999", displayName = "Ana")
 
-        val customer = adapter.findActiveByPhone(PhoneNumber("+5511999999999"))
+        val customer = adapter.findByPhone(PhoneNumber("+5511999999999"))
 
         assertThat(customer).isNotNull
         assertThat(customer!!.whatsappUserId).isEqualTo(7L)
@@ -57,7 +57,7 @@ class UsuarioWhatsappLookupAdapterIntegrationTest {
 
     @Test
     fun `returns null when no link exists for the phone`() {
-        assertThat(adapter.findActiveByPhone(PhoneNumber("+5511000000000"))).isNull()
+        assertThat(adapter.findByPhone(PhoneNumber("+5511000000000"))).isNull()
     }
 
     @Test
@@ -65,7 +65,7 @@ class UsuarioWhatsappLookupAdapterIntegrationTest {
         insertWhatsappLink(id = 9, phone = "+5511999999999", displayName = null)
 
         // one digit short of the stored number must not match
-        assertThat(adapter.findActiveByPhone(PhoneNumber("+551199999999"))).isNull()
+        assertThat(adapter.findByPhone(PhoneNumber("+551199999999"))).isNull()
     }
 
     private fun insertWhatsappLink(id: Long, phone: String, displayName: String?) {
