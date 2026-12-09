@@ -520,40 +520,25 @@ D-13 Inactive links at migration time (R-2 consequence)
 Open questions (product gaps; recommended default in brackets — the plan is
 built on the default, flipping one changes only the step named):
 
-OQ-3 LGPD / consent: registration stores phone + name with no consent/terms
-     sentence. Prospect conversations (last 5 messages) stay in
-     sessao_onboarding with no retention limit.
-     [Default: no consent step in PR-B. An open-issues follow-up (S16) covers
-     a purge of idle rows + consent copy. Needs a legal/product call before
-     launch.]
 OQ-4 Mention the map frontend in the knowledge doc?
      [Default: no, until users can open it.]
 OQ-5 Plans/prices content: human-owned placeholder.
      [Default: ship with "Ainda não temos informações sobre planos e preços
      para compartilhar."]
-OQ-6 NEW — what does "editar colmeias" mean? No edit tool exists today. The
-     only mutating hive tools are:
-     - create_colmeia;
-     - update_colmeia (appends a status/visit with an optional note; it can't
-       change species, code or start date);
-     - delete_colmeia;
-     - record_colmeia_location;
-     - release_colmeia_code.
-     Options:
-     (a) "editar" = changing the status, which is update_colmeia, already
-         covered by "visita técnica";
-     (b) a new edit tool (species/code/start date) in a separate PR;
-     (c) drop "editar" from the copy.
-     [Default: leave "editar" OUT of the doc and the welcome until answered.
-     If (a), the human may add the word to S10's doc text and S12's welcome
-     with no code change. If (b), it's its own plan.]
-OQ-7 NEW — confirm D-13 (V10 deletes hand-set inactive links).
-     [Default: delete. The release-note query is run before deploying
-     PR-A.]
-
 Closed in Rev 2:
 - OQ-1 (deactivated links): concept removed (R-2).
 - OQ-2 (support contact): contatobombus@gmail.com (R-4).
+- OQ-6 ("editar colmeias"): human answer 2026-12-09: "editar" is for fixing
+  registration mistakes (registry misconfigs), not a capability. Keep it OUT
+  of the knowledge doc (S10) and the welcome (S12). A correction feature is
+  out of scope.
+- OQ-7 (inactive links in V10): confirmed, delete them (D-13). Run the
+  release-note count query on prod before deploying PR-A.
+- OQ-3 (LGPD): confirmed default, deferred. No consent step in PR-B; S16
+  adds the open-issues follow-up (purge idle sessao_onboarding rows > 30
+  days + consent copy), to settle before a public launch.
+
+Signed off by the human on 2026-12-09 (Rev 2 + the closures above).
 
 Risks:
 - Map API contract change (PR-A): `address` can be JSON null (key always
