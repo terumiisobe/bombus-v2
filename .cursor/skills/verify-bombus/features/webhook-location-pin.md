@@ -26,17 +26,16 @@ Preconditions:
 
 ```bash
 $PSQL <<'SQL'
-INSERT INTO usuario (email, password_hash) VALUES
-  ('verify-pin@example.com', 'x'), ('verify-pin-other@example.com', 'x')
-ON CONFLICT (email) DO NOTHING;
-INSERT INTO usuario_whatsapp (usuario_id, phone_number, display_name, active)
-SELECT id, '+15550002222', 'Verify Pin', true FROM usuario WHERE email = 'verify-pin@example.com'
-ON CONFLICT (phone_number) DO UPDATE SET active = true;
+INSERT INTO usuario (nome) SELECT 'verify-pin@example.com' WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE nome = 'verify-pin@example.com');
+INSERT INTO usuario (nome) SELECT 'verify-pin-other@example.com' WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE nome = 'verify-pin-other@example.com');
+INSERT INTO usuario_whatsapp (usuario_id, phone_number, display_name)
+SELECT id, '+15550002222', 'Verify Pin' FROM usuario WHERE nome = 'verify-pin@example.com'
+ON CONFLICT (phone_number) DO NOTHING;
 
 DO $$
 DECLARE
-  me bigint := (SELECT id FROM usuario WHERE email = 'verify-pin@example.com');
-  other bigint := (SELECT id FROM usuario WHERE email = 'verify-pin-other@example.com');
+  me bigint := (SELECT id FROM usuario WHERE nome = 'verify-pin@example.com');
+  other bigint := (SELECT id FROM usuario WHERE nome = 'verify-pin-other@example.com');
   my_yard bigint; other_yard bigint; hive bigint;
 BEGIN
   INSERT INTO meliponario (name, address, owner_id) VALUES ('Verify Pin Yard', 'Rua das Abelhas 1', me) RETURNING id INTO my_yard;

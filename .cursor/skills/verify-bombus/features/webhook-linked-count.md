@@ -1,6 +1,6 @@
 # Webhook linked count
 
-A correctly signed message from a seeded, active WhatsApp user that asks how many hives they have receives a pt-BR reply whose numbers come from the `count_colmeias` tool (colmeia use cases), not from the model inventing totals.
+A correctly signed message from a seeded (linked) WhatsApp user that asks how many hives they have receives a pt-BR reply whose numbers come from the `count_colmeias` tool (colmeia use cases), not from the model inventing totals.
 
 ## Sub-features
 

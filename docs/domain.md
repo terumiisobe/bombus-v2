@@ -8,9 +8,9 @@ Domain language is Portuguese; English glosses in parentheses. Everything here i
 
 | Term | Table | Meaning |
 |---|---|---|
-| usuario (user) | `usuario` | A person with an account (email + password hash). Owns/joins meliponários. No code creates users; rows are seeded by hand (see README). |
-| usuario_whatsapp | `usuario_whatsapp` | A WhatsApp phone number (E.164 with `+`) linked to a `usuario`; `active = false` is treated as not linked. |
-| meliponario (meliponary, bee yard) | `meliponario` | A named site with a free-text address that holds colmeias. `owner_id` = primary/creator user, not used for access. |
+| usuario (user) | `usuario` | A person, identified by a linked WhatsApp phone (phone-only account, no email or password); optional `nome` (since V10). Owns/joins meliponários. No code creates users; rows are seeded by hand (see README). |
+| usuario_whatsapp | `usuario_whatsapp` | A WhatsApp phone number (E.164 with `+`) linked to a `usuario`. A row means linked; unlinking/blocking = deleting the row (V10 dropped `active`). |
+| meliponario (meliponary, bee yard) | `meliponario` | A named site with an optional free-text address (nullable since V10) that holds colmeias. `owner_id` = primary/creator user, not used for access. |
 | meliponario_membro (membership) | `meliponario_membro` | (usuario, meliponario) row = that user may see and change that yard and its hives. |
 | colmeia (hive) | `colmeia` | One hive: optional integer `code`, `species_id`, `meliponario_id`, optional `start_date`. Has no status column. |
 | status da colmeia | `status_colmeia` | Status vocabulary (see below). |
@@ -102,7 +102,7 @@ Names in `status_colmeia` after all migrations (V2–V5):
 
 ## WhatsApp bot
 
-Flow per message (`HandleIncomingWhatsAppMessageService`): resolve phone to user (unknown/inactive: fixed "not linked"
+Flow per message (`HandleIncomingWhatsAppMessageService`): resolve phone to user (unknown number: fixed "not linked"
 reply) → load session → bounded OpenAI tool-calling loop (max 3 rounds, `chatbot.agent.max-tool-rounds`) → save session
 → reply. On blank/failed/over-limit completions it sends `ChatbotAgentProperties.fallbackReply`. Session: sliding TTL
 15 min, last 5 messages (`chatbot.session.*`); an expired session reads as a fresh conversation. Tools never receive

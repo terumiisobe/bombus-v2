@@ -1,10 +1,10 @@
 # Webhook linked help
 
-A correctly signed message from a seeded, active WhatsApp user that the agent cannot process (or that asks what the bot can do) receives a pt-BR reply. When OpenAI fails, the app returns the configured agent fallback, which briefly lists colmeia capabilities (detail, history, create, visit, soft exits, delete, count).
+A correctly signed message from a seeded (linked) WhatsApp user that the agent cannot process (or that asks what the bot can do) receives a pt-BR reply. When OpenAI fails, the app returns the configured agent fallback, which briefly lists colmeia capabilities (detail, history, create, visit, soft exits, delete, count).
 
 ## Sub-features
 
-- `linked-seed` requires an active `usuario_whatsapp` row for the sender.
+- `linked-seed` requires a `usuario_whatsapp` row for the sender.
 - `linked-fallback-or-help` returns TwiML with either a model help reply or `chatbot.agent.fallback-reply`.
 - `linked-session` persists a `sessao_chat` row for that WhatsApp user after the turn.
 
@@ -23,11 +23,10 @@ Preconditions:
 
 ```bash
 docker exec bombus-postgres psql -U bombus_usr -d bombus -c \
-"INSERT INTO usuario (email, password_hash) VALUES ('verify-help@example.com', 'x')
- ON CONFLICT (email) DO NOTHING;
- INSERT INTO usuario_whatsapp (usuario_id, phone_number, display_name, active)
- SELECT u.id, '+15550001234', 'Verify Help', true FROM usuario u WHERE u.email = 'verify-help@example.com'
- ON CONFLICT (phone_number) DO UPDATE SET active = true;"
+"INSERT INTO usuario (nome) SELECT 'verify-help@example.com' WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE nome = 'verify-help@example.com');
+ INSERT INTO usuario_whatsapp (usuario_id, phone_number, display_name)
+ SELECT u.id, '+15550001234', 'Verify Help' FROM usuario u WHERE u.nome = 'verify-help@example.com'
+ ON CONFLICT (phone_number) DO NOTHING;"
 ```
 
 (If Docker is unavailable, run the same SQL via `psql` against `DB_URL`.)
@@ -42,7 +41,6 @@ docker exec bombus-postgres psql -U bombus_usr -d bombus -c \
 ## Gotchas
 
 - Seed **after** first boot; seeding before Flyway yields `relation does not exist`.
-- Inactive (`active = false`) numbers behave as not-linked.
 - Linked turns use a bounded OpenAI tool-calling loop (colmeia tools + `list_vocabulary`); there is no fixed HELP intent string anymore — assert on fallback or live model text, not the old hard-coded help sentence.
 - Do not confuse this TwiML with the not-linked support sentence.
 - Cleanup of seed rows is optional for disposable verify DBs; never delete `artifacts/`.

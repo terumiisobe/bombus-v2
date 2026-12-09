@@ -27,14 +27,12 @@ Preconditions:
 
 ```bash
 $PSQL <<'SQL'
-INSERT INTO usuario (email, password_hash) VALUES
-  ('verify-map-member@example.com', 'x'),
-  ('verify-map-outsider@example.com', 'x')
-ON CONFLICT (email) DO NOTHING;
+INSERT INTO usuario (nome) SELECT 'verify-map-member@example.com' WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE nome = 'verify-map-member@example.com');
+INSERT INTO usuario (nome) SELECT 'verify-map-outsider@example.com' WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE nome = 'verify-map-outsider@example.com');
 
 DO $$
 DECLARE
-  member_id bigint := (SELECT id FROM usuario WHERE email = 'verify-map-member@example.com');
+  member_id bigint := (SELECT id FROM usuario WHERE nome = 'verify-map-member@example.com');
   yard bigint;
   hive bigint;
 BEGIN
@@ -75,8 +73,8 @@ END $$;
 SQL
 
 YARD_ID=$($PSQL -At -c "SELECT id FROM meliponario WHERE name = 'Verify Map Yard' ORDER BY id DESC LIMIT 1")
-MEMBER_ID=$($PSQL -At -c "SELECT id FROM usuario WHERE email = 'verify-map-member@example.com'")
-OUTSIDER_ID=$($PSQL -At -c "SELECT id FROM usuario WHERE email = 'verify-map-outsider@example.com'")
+MEMBER_ID=$($PSQL -At -c "SELECT id FROM usuario WHERE nome = 'verify-map-member@example.com'")
+OUTSIDER_ID=$($PSQL -At -c "SELECT id FROM usuario WHERE nome = 'verify-map-outsider@example.com'")
 ```
 
 - **Member read.** `curl -sS -i -H "X-User-Id: $MEMBER_ID" "$BASE_URL/v1/meliponarios/$YARD_ID" | tee .cursor/skills/verify-bombus/artifacts/meliponario-map/member.txt`. Observable: `HTTP/1.1 200`; JSON `farmName` `Verify Map Yard`, `address` `Estrada do Mel 123, São Paulo - SP`, `hives[].code` exactly `["11","12","13"]` in that order; code `11` has `status` `stable`, `lat` `-23.9478`, `lng` `-46.9866`, `notes` `Trocar o fundo.`; code `12` has `lat`/`lng` `null` and no `notes` key; code `13` has `status` `sold`. Codes `14` and `15` are absent.

@@ -26,14 +26,14 @@ Preconditions:
 
 ```bash
 $PSQL <<'SQL'
-INSERT INTO usuario (email, password_hash) VALUES ('verify-release@example.com', 'x') ON CONFLICT (email) DO NOTHING;
-INSERT INTO usuario_whatsapp (usuario_id, phone_number, display_name, active)
-SELECT id, '+15550003333', 'Verify Release', true FROM usuario WHERE email = 'verify-release@example.com'
-ON CONFLICT (phone_number) DO UPDATE SET active = true;
+INSERT INTO usuario (nome) SELECT 'verify-release@example.com' WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE nome = 'verify-release@example.com');
+INSERT INTO usuario_whatsapp (usuario_id, phone_number, display_name)
+SELECT id, '+15550003333', 'Verify Release' FROM usuario WHERE nome = 'verify-release@example.com'
+ON CONFLICT (phone_number) DO NOTHING;
 
 DO $$
 DECLARE
-  me bigint := (SELECT id FROM usuario WHERE email = 'verify-release@example.com');
+  me bigint := (SELECT id FROM usuario WHERE nome = 'verify-release@example.com');
   yard bigint; hive bigint;
 BEGIN
   INSERT INTO meliponario (name, address, owner_id) VALUES ('Verify Release Yard', 'Rua das Abelhas 3', me) RETURNING id INTO yard;
