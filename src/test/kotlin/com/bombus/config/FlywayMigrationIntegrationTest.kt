@@ -32,7 +32,7 @@ class FlywayMigrationIntegrationTest {
             String::class.java,
         )
 
-        assertThat(applied).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
+        assertThat(applied).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11")
     }
 
     @Test
@@ -131,6 +131,7 @@ class FlywayMigrationIntegrationTest {
             "localizacao",
             "usuario_whatsapp",
             "sessao_chat",
+            "sessao_onboarding",
         )
     }
 

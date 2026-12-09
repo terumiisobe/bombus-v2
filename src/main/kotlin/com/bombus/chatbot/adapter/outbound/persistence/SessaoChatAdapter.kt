@@ -4,10 +4,7 @@ import com.bombus.chatbot.application.port.outbound.ChatSessionPort
 import com.bombus.chatbot.application.port.outbound.SaveSessionCommand
 import com.bombus.chatbot.application.port.outbound.StoredSession
 import com.bombus.chatbot.domain.ConversationContext
-import com.bombus.chatbot.domain.ConversationRole
-import com.bombus.chatbot.domain.ConversationTurn
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -39,16 +36,11 @@ class SessaoChatAdapter(
         jdbc.update(SAVE_SQL, params)
     }
 
-    private fun serialize(context: ConversationContext): String =
-        objectMapper.writeValueAsString(context.recentTurns.map { TurnDto(it.role.name, it.text) })
+    private val contextJson = ConversationContextJson(objectMapper)
 
-    private fun deserialize(json: String): ConversationContext {
-        val turns = objectMapper.readValue<List<TurnDto>>(json)
-            .map { ConversationTurn(ConversationRole.valueOf(it.role), it.text) }
-        return ConversationContext(turns)
-    }
+    private fun serialize(context: ConversationContext): String = contextJson.serialize(context)
 
-    private data class TurnDto(val role: String = "", val text: String = "")
+    private fun deserialize(json: String): ConversationContext = contextJson.deserialize(json)
 
     private val SESSION_MAPPER = RowMapper { rs, _ ->
         StoredSession(
