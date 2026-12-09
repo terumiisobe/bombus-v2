@@ -2,6 +2,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
 import sys
+import unicodedata
 
 def read_chunked(rfile):
     chunks = []
@@ -44,11 +45,53 @@ def code_from_text(text, default=1):
             return int(g)
     return default
 
+def strip_accents(text):
+    # One output char per input char, so match offsets still index the original text.
+    return "".join(unicodedata.normalize("NFD", c)[0] for c in text)
+
+def tool_names(body):
+    return [(t.get("function") or {}).get("name") for t in (body.get("tools") or [])]
+
+def is_prospect(body):
+    # Prospect (onboarding) requests offer exactly one tool: register_account.
+    return tool_names(body) == ["register_account"]
+
+PROSPECT_RE = re.compile(r"nome\s+(.+?)\s+meliponario\s+(.+)")
+
+def system_text(messages):
+    for msg in messages:
+        if msg.get("role") in ("system", "developer") and isinstance(msg.get("content"), str):
+            return msg["content"]
+    return ""
+
 def completion(body):
     messages = body.get("messages") or []
     text = user_text(messages)
     print(f"USER_TEXT={text!r}", flush=True)
-    if has_tool_result(messages):
+    if is_prospect(body):
+        # Onboarding branch, checked first. Feature map: tool result -> echo; "nome X meliponario Y"
+        # -> register_account (confirmed=True when "confirmo" is present); else a stub status line.
+        if has_tool_result(messages):
+            tool_payloads = [m.get("content", "") for m in messages if m.get("role") == "tool"]
+            last = tool_payloads[-1] if tool_payloads else "{}"
+            message = {"role": "assistant", "content": f"Ok. Resultado da ferramenta: {last[:400]}"}
+        else:
+            m = PROSPECT_RE.search(strip_accents(text))
+            if m:
+                args = {
+                    "name": text[m.start(1):m.end(1)],
+                    "meliponarioName": text[m.start(2):m.end(2)],
+                }
+                if "confirmo" in text:
+                    args["confirmed"] = True
+                message = {"role": "assistant", "content": None, "tool_calls": [tool_call("register_account", args)]}
+            else:
+                base = "sim" if "<base_de_conhecimento>" in system_text(messages) else "nao"
+                message = {
+                    "role": "assistant",
+                    "content": "Stub onboarding. base=" + base + " ferramentas=" + ",".join(n for n in tool_names(body) if n),
+                }
+    elif has_tool_result(messages):
         tool_payloads = [m.get("content", "") for m in messages if m.get("role") == "tool"]
         last = tool_payloads[-1] if tool_payloads else "{}"
         message = {"role": "assistant", "content": f"Ok. Resultado da ferramenta: {last[:400]}"}

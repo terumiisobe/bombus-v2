@@ -645,6 +645,11 @@ class ChatToolExecutorTest {
     }
 
     @Test
+    fun `definitions never contain register_account`() {
+        assertFalse(executor.definitions().any { it.name == ChatToolNames.REGISTER_ACCOUNT })
+    }
+
+    @Test
     fun `definitions expose name-based species and status params`() {
         val names = executor.definitions().map { it.name }
         assertEquals(

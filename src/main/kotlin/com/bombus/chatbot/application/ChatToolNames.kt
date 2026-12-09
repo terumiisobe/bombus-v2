@@ -11,4 +11,5 @@ object ChatToolNames {
     const val DELETE_COLMEIA = "delete_colmeia"
     const val RECORD_COLMEIA_LOCATION = "record_colmeia_location"
     const val RELEASE_COLMEIA_CODE = "release_colmeia_code"
+    const val REGISTER_ACCOUNT = "register_account"
 }
