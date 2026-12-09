@@ -80,7 +80,7 @@ class MeliponarioMapAdapter(
     private data class Row(
         val meliponarioId: Long,
         val farmName: String,
-        val address: String,
+        val address: String?,
         val colmeiaId: Long?,
         val code: Int?,
         val latitude: BigDecimal?,

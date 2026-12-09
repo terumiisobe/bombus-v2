@@ -8,7 +8,8 @@ The map frontend reads `GET /v1/meliponarios/{id}` to draw one yard: farm name, 
 - `non-member-404` returns 404 for an existing yard the caller does not belong to, identical to an unknown id.
 - `unknown-id-404` returns 404 for an id that does not exist.
 - `identity-401` rejects a missing or non-numeric `X-User-Id`: 401 intended, currently 403 (known bug, see `docs/open-issues.md`).
-- `address-field` always returns `address` as a string (DB column is `NOT NULL`).
+- `address-field` returns `address` as a string, or `null` when the yard has no address (the key is always present).
+- `address-null` returns 200 with `"address":null` (key present, not omitted) for a member of a yard whose `meliponario.address` is NULL.
 - `omit-removed-disposed` lists active hives (with or without a pin, `lat`/`lng` null when unpinned) and `perdida`/`vendida` hives only while they have a live pin; disposed hives never pinned or with a cleared pin are omitted.
 - `status-mapping` returns English status strings (`developing`, `recovering`, `stable`, `lost`, `unknown`, `sold`).
 - `cors-preflight` answers `OPTIONS` preflights for the allowed map origins and rejects others.
@@ -70,14 +71,28 @@ BEGIN
   INSERT INTO localizacao (colmeia_id, latitude, longitude, recorded_at) VALUES (hive, -23.96, -46.97, now() - interval '100 days');
   INSERT INTO localizacao (colmeia_id, latitude, longitude, recorded_at) VALUES (hive, NULL, NULL, now() - interval '1 day');
 END $$;
+
+-- address-null: yard with NULL address, member row, no hives
+DO $$
+DECLARE
+  member_id bigint := (SELECT id FROM usuario WHERE nome = 'verify-map-member@example.com');
+  yard bigint;
+BEGIN
+  INSERT INTO meliponario (name, address, owner_id)
+  VALUES ('Verify Map Yard Sem Endereço', NULL, member_id)
+  RETURNING id INTO yard;
+  INSERT INTO meliponario_membro (usuario_id, meliponario_id) VALUES (member_id, yard);
+END $$;
 SQL
 
+NOENDERECO_ID=$($PSQL -At -c "SELECT id FROM meliponario WHERE name = 'Verify Map Yard Sem Endereço' ORDER BY id DESC LIMIT 1")
 YARD_ID=$($PSQL -At -c "SELECT id FROM meliponario WHERE name = 'Verify Map Yard' ORDER BY id DESC LIMIT 1")
 MEMBER_ID=$($PSQL -At -c "SELECT id FROM usuario WHERE nome = 'verify-map-member@example.com'")
 OUTSIDER_ID=$($PSQL -At -c "SELECT id FROM usuario WHERE nome = 'verify-map-outsider@example.com'")
 ```
 
 - **Member read.** `curl -sS -i -H "X-User-Id: $MEMBER_ID" "$BASE_URL/v1/meliponarios/$YARD_ID" | tee .cursor/skills/verify-bombus/artifacts/meliponario-map/member.txt`. Observable: `HTTP/1.1 200`; JSON `farmName` `Verify Map Yard`, `address` `Estrada do Mel 123, São Paulo - SP`, `hives[].code` exactly `["11","12","13"]` in that order; code `11` has `status` `stable`, `lat` `-23.9478`, `lng` `-46.9866`, `notes` `Trocar o fundo.`; code `12` has `lat`/`lng` `null` and no `notes` key; code `13` has `status` `sold`. Codes `14` and `15` are absent.
+- **Address null.** `curl -sS -i -H "X-User-Id: $MEMBER_ID" "$BASE_URL/v1/meliponarios/$NOENDERECO_ID" | tee .cursor/skills/verify-bombus/artifacts/meliponario-map/address-null.txt`. Observable: `HTTP/1.1 200`; JSON `farmName` `Verify Map Yard Sem Endereço`, `"address":null` literally present in the body (key not omitted), `hives` `[]`. Also check `curl -sS "$BASE_URL/v1/api-docs"` marks `MeliponarioMapResponse.address` as nullable.
 - **Non-member.** `curl -sS -i -H "X-User-Id: $OUTSIDER_ID" "$BASE_URL/v1/meliponarios/$YARD_ID"`. Observable: `404` problem+json with detail `Meliponário not found`, no hive data.
 - **Unknown id.** `curl -sS -i -H "X-User-Id: $MEMBER_ID" "$BASE_URL/v1/meliponarios/999999"`. Observable: `404`, same body shape as the non-member case.
 - **Missing / invalid identity.** `curl -sS -i "$BASE_URL/v1/meliponarios/$YARD_ID"` and `curl -sS -i -H 'X-User-Id: abc' "$BASE_URL/v1/meliponarios/$YARD_ID"`. Observable: 401 intended; currently `403` for both (known bug, see `docs/open-issues.md`). Record the actual status; a 4xx with no hive data passes the no-leak check either way.
@@ -93,7 +108,7 @@ OUTSIDER_ID=$($PSQL -At -c "SELECT id FROM usuario WHERE nome = 'verify-map-outs
 - Identity is the interim `X-User-Id` header holding `usuario.id`, not a phone number and not a Twilio signature; `post-webhook.sh` does not apply here.
 - Access is `meliponario_membro` only. A yard `owner_id` without a membership row is a 404, so seed the membership row explicitly (the V6 backfill ran at migration time, not for later inserts).
 - The seed creates no `usuario_whatsapp` link; add one (see `webhook-linked-help.md`) before a chat/count run.
-- `meliponario.address` is `NOT NULL`: include it in any hand-written seed.
+- `meliponario.address` is nullable since V10; the API always emits the `address` key (`null` when absent), never omits it.
 - A yard whose hives are all removed disposed ones still returns 200 with `hives: []`, not 404.
 - Preflight rejections come from CORS handling, not the controller, so they are `403` with a plain body; do not expect problem+json.
 - CORS is scoped to `/v1/meliponarios/**` only; the webhook path is intentionally not CORS-enabled. `curl` ignores CORS, so assert on response headers, not browser behavior.

@@ -41,7 +41,7 @@ NOT NULL UNIQUE. V2 seeds ids 1-10 (JT, EM, PG, MQ, MB, MD, MT, SB, SD, MM) and 
 means linked; unlinking/blocking = deleting the row.
 
 ### meliponario (V1, V10)
-`id`, `name` VARCHAR(50) NOT NULL, `address` VARCHAR(255) null (nullable since V10), `owner_id` FK usuario NOT NULL. Column comment
+`id`, `name` VARCHAR(50) NOT NULL, `address` VARCHAR(255) null (nullable since V10), `owner_id` FK usuario NOT NULL. The map API (`GET /v1/meliponarios/{id}`) returns `address: null` when it is NULL.
 (V6): creator only, not used for access.
 
 ### meliponario_membro (V6)

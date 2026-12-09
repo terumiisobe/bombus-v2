@@ -24,7 +24,6 @@ Preconditions:
 - Doctor PASS; Flyway tables exist.
 - Seed linked user, a meliponário, and a `meliponario_membro` row for that user and yard. `owner_id` alone grants nothing. For update/delete, seed at least one colmeia in a yard the user is a member of. Create lands in the lowest-id yard that user belongs to.
 - Prefer an `OPENAI_BASE_URL` stub that returns `tool_calls` for `detail_colmeia` / `list_colmeia_history` / `sample_colmeias` / `create_colmeia` / `update_colmeia` / `delete_colmeia` then a final reply (`scripts/openai-stub.py`). Without a stub or real OpenAI, prove mutations with DB scripts mirroring the use cases and still capture SQL before/after; do not treat agent fallback as CRUD proof.
-- When seeding a meliponário row by hand, `meliponario.address` is `NOT NULL` — include a disposable address string.
 
 - **Create confirm (#20).** Body like `cadastrar nova colmeia` (stub omits code). Observable: HTTP 200; TwiML/tool JSON contains `confirmation_required` / `Código não informado`. Then body `cadastrar sem codigo, confirmo` → create with `code:null`, `speciesScientificName` present, SQL `start_date` near now and historico `recorded_by_user_id` set.
 - **Detail + history (#21).** Bodies `detalhar colmeia 1` then `historico da colmeia 1` (after a visit). Observable: detail includes `speciesScientificName` (and `lastVisit` when historico exists); history `lines` are older-first date-only (`yyyy-MM-dd · status` with optional note), no time-of-day.

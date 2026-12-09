@@ -14,9 +14,10 @@ data class MeliponarioMapResponse(
     val farmName: String,
     @Schema(
         example = "Estrada do Mel 123, São Paulo - SP",
-        description = "Free-text farm address from meliponario.address (DB NOT NULL; always present as string)",
+        description = "Free-text farm address from meliponario.address; null when the yard has no address",
+        nullable = true,
     )
-    val address: String,
+    val address: String?,
     @Schema(example = "2026-10-15T12:00:00Z")
     val updatedAt: Instant?,
     val hives: List<MeliponarioMapHiveResponse>,
