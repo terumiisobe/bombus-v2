@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component
 
 /**
  * Driven adapter implementing [WhatsAppUserLookupPort] over the usuario_whatsapp table.
- * Only active links are considered; the entity is mapped to the domain [Customer] here.
+ * A row means linked, so there is no status filter; the entity is mapped to the domain [Customer] here.
  */
 @Component
 class UsuarioWhatsappLookupAdapter(
@@ -15,7 +15,7 @@ class UsuarioWhatsappLookupAdapter(
 ) : WhatsAppUserLookupPort {
 
     override fun findActiveByPhone(phone: PhoneNumber): Customer? =
-        repository.findByPhoneNumberAndActiveTrue(phone.value)?.toCustomer()
+        repository.findByPhoneNumber(phone.value)?.toCustomer()
 
     private fun UsuarioWhatsappEntity.toCustomer(): Customer = Customer(
         whatsappUserId = requireNotNull(id) { "A persisted usuario_whatsapp row must have an id" },

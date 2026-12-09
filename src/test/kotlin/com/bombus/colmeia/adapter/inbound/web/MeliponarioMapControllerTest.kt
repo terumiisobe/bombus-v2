@@ -91,6 +91,28 @@ class MeliponarioMapControllerTest(
     }
 
     @Test
+    fun `yard without address returns address null`() {
+        given(getMeliponarioMap.get(GetMeliponarioMapQuery(userId = 1, meliponarioId = 10)))
+            .willReturn(
+                MeliponarioMapView(
+                    meliponarioId = 10,
+                    farmName = "Sem Endereço",
+                    address = null,
+                    hives = emptyList(),
+                ),
+            )
+
+        mockMvc.get("/v1/meliponarios/10") {
+            header(MeliponarioMapController.USER_ID_HEADER, "1")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.farmName") { value("Sem Endereço") }
+            jsonPath("$.address") { value(null) }
+            content { string(containsString("\"address\":null")) }
+        }
+    }
+
+    @Test
     fun `missing user header is unauthorized`() {
         mockMvc.get("/v1/meliponarios/10")
             .andExpect {

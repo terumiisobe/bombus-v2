@@ -13,7 +13,7 @@ import kotlin.test.assertSame
 class ResolveCustomerServiceTest {
 
     @Test
-    fun `resolves a known active phone to the mapped customer`() {
+    fun `resolves a known phone to the mapped customer`() {
         val customer = Customer(whatsappUserId = 7, userId = 42, displayName = "Ana")
         val service = ResolveCustomerService(FakeLookupPort(mapOf("+5511999999999" to customer)))
 
@@ -24,7 +24,7 @@ class ResolveCustomerServiceTest {
     }
 
     @Test
-    fun `returns NotLinked when no active link exists for the phone`() {
+    fun `returns NotLinked when no link exists for the phone`() {
         val service = ResolveCustomerService(FakeLookupPort(emptyMap()))
 
         val result = service.resolve("+5511999999999")

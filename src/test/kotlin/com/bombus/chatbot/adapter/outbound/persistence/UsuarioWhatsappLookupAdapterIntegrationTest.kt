@@ -37,16 +37,15 @@ class UsuarioWhatsappLookupAdapterIntegrationTest {
     @BeforeEach
     fun seedUsuario() {
         jdbcTemplate.update(
-            "INSERT INTO usuario (id, email, password_hash) VALUES (?, ?, ?)",
+            "INSERT INTO usuario (id, nome) VALUES (?, ?)",
             USUARIO_ID,
             "owner@example.test",
-            "hash",
         )
     }
 
     @Test
-    fun `resolves an active link to a mapped customer`() {
-        insertWhatsappLink(id = 7, phone = "+5511999999999", displayName = "Ana", active = true)
+    fun `resolves a link to a mapped customer`() {
+        insertWhatsappLink(id = 7, phone = "+5511999999999", displayName = "Ana")
 
         val customer = adapter.findActiveByPhone(PhoneNumber("+5511999999999"))
 
@@ -57,33 +56,25 @@ class UsuarioWhatsappLookupAdapterIntegrationTest {
     }
 
     @Test
-    fun `returns null for an inactive link`() {
-        insertWhatsappLink(id = 8, phone = "+5511999999999", displayName = "Ana", active = false)
-
-        assertThat(adapter.findActiveByPhone(PhoneNumber("+5511999999999"))).isNull()
-    }
-
-    @Test
     fun `returns null when no link exists for the phone`() {
         assertThat(adapter.findActiveByPhone(PhoneNumber("+5511000000000"))).isNull()
     }
 
     @Test
     fun `matches the phone number exactly, not partially`() {
-        insertWhatsappLink(id = 9, phone = "+5511999999999", displayName = null, active = true)
+        insertWhatsappLink(id = 9, phone = "+5511999999999", displayName = null)
 
         // one digit short of the stored number must not match
         assertThat(adapter.findActiveByPhone(PhoneNumber("+551199999999"))).isNull()
     }
 
-    private fun insertWhatsappLink(id: Long, phone: String, displayName: String?, active: Boolean) {
+    private fun insertWhatsappLink(id: Long, phone: String, displayName: String?) {
         jdbcTemplate.update(
-            "INSERT INTO usuario_whatsapp (id, usuario_id, phone_number, display_name, active) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO usuario_whatsapp (id, usuario_id, phone_number, display_name) VALUES (?, ?, ?, ?)",
             id,
             USUARIO_ID,
             phone,
             displayName,
-            active,
         )
     }
 

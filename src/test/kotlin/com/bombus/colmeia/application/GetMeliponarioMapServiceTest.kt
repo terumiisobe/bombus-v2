@@ -47,6 +47,21 @@ class GetMeliponarioMapServiceTest {
     }
 
     @Test
+    fun `returns farm view with null address`() {
+        val view = MeliponarioMapView(
+            meliponarioId = 10,
+            farmName = "Sem Endereço",
+            address = null,
+            hives = emptyList(),
+        )
+
+        val result = GetMeliponarioMapService(FakePort(view))
+            .get(GetMeliponarioMapQuery(userId = 1, meliponarioId = 10))
+
+        assertNull(result.address)
+    }
+
+    @Test
     fun `updatedAt prefers latest among start inspection and location`() {
         val view = MeliponarioMapView(
             meliponarioId = 10,

@@ -131,6 +131,17 @@ class MeliponarioMapAdapterIntegrationTest {
     }
 
     @Test
+    fun `member reads a yard with NULL address`() {
+        insertMeliponario(MEL_NO_ADDRESS, OWNER, "Sem Endereço", null)
+
+        val view = mapAdapter.loadForMember(OWNER, MEL_NO_ADDRESS)!!
+
+        assertThat(view.farmName).isEqualTo("Sem Endereço")
+        assertThat(view.address).isNull()
+        assertThat(view.hives).isEmpty()
+    }
+
+    @Test
     fun `includes disposed hive that still has a live pin`() {
         val onsite = owned.insert(
             code = 20,
@@ -250,14 +261,14 @@ class MeliponarioMapAdapterIntegrationTest {
      */
     private fun later(days: Long): Instant = testStart.plus(days, ChronoUnit.DAYS)
 
-    private fun insertUsuario(id: Long, email: String) {
+    private fun insertUsuario(id: Long, nome: String) {
         jdbcTemplate.update(
-            "INSERT INTO usuario (id, email, password_hash) VALUES (?, ?, ?)",
-            id, email, "h",
+            "INSERT INTO usuario (id, nome) VALUES (?, ?)",
+            id, nome,
         )
     }
 
-    private fun insertMeliponario(id: Long, owner: Long, name: String, address: String) {
+    private fun insertMeliponario(id: Long, owner: Long, name: String, address: String?) {
         jdbcTemplate.update(
             "INSERT INTO meliponario (id, name, address, owner_id) VALUES (?, ?, ?, ?)",
             id, name, address, owner,
@@ -273,6 +284,7 @@ class MeliponarioMapAdapterIntegrationTest {
         private const val OTHER = 2L
         private const val MEL = 10L
         private const val MEL_OTHER = 11L
+        private const val MEL_NO_ADDRESS = 12L
 
         @Container
         @ServiceConnection

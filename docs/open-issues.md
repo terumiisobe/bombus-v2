@@ -35,3 +35,9 @@ Deferred (out of scope for D6, tracked for later):
 - [ ] 🟢 `CountColmeiasServiceTest` has no SPECIES-only breakdown test with a `speciesId` filter (`src/test/kotlin/com/bombus/colmeia/application/CountColmeiasServiceTest.kt`).
 - [ ] 🟢 The `count_colmeias` tool description (`COUNT_COLMEIAS_DEF` in `ChatToolExecutor`) could say that SPECIES-only breakdowns exclude perdida/vendida (`src/main/kotlin/com/bombus/chatbot/application/ChatToolExecutor.kt`).
 - [ ] 🟢 `openai-stub.py` only issues `groupBy: []`, so verify-bombus cannot prove the S2b breakdown rule end-to-end; it is covered by `CountColmeiasServiceTest` and `ColmeiaCountAdapterIntegrationTest` (`.cursor/skills/verify-bombus/scripts/openai-stub.py`).
+
+## whatsapp-onboarding PR-A — deferred (2026-12-09)
+
+- [ ] 🟢 Hive `lat`/`lng` in `MeliponarioMapResponse` use `@Schema(nullable = true)`, which springdoc ignores in OpenAPI 3.1, so `/v1/api-docs` shows them as non-null numbers. Switch to `types = ["number", "null"]` (check that `format: double` survives) and extend `OpenApiDocsIntegrationTest` (`src/main/kotlin/com/bombus/colmeia/adapter/inbound/web/MeliponarioMapDtos.kt`).
+- [ ] 🟢 `WhatsAppUserLookupPort.findActiveByPhone` keeps its name although V10 dropped `usuario_whatsapp.active` (a row now means linked). Rename to `findByPhone` when PR-B touches the lookup (port, adapter, `ResolveCustomerService`, two tests).
+- [ ] 🟢 verify-bombus seed values are email-shaped strings now stored in `usuario.nome` (e.g. `verify-map-member@example.com`); cosmetic, rename when the recipes are next touched.

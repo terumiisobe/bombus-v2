@@ -4,5 +4,5 @@ import org.springframework.data.jpa.repository.JpaRepository
 
 interface UsuarioWhatsappJpaRepository : JpaRepository<UsuarioWhatsappEntity, Long> {
 
-    fun findByPhoneNumberAndActiveTrue(phoneNumber: String): UsuarioWhatsappEntity?
+    fun findByPhoneNumber(phoneNumber: String): UsuarioWhatsappEntity?
 }

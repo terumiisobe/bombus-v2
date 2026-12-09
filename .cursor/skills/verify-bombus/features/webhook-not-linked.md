@@ -1,6 +1,6 @@
 # Webhook not linked
 
-A correctly signed WhatsApp message from a phone that is not linked to an active customer receives a fixed pt-BR support reply and does not create a chat session.
+A correctly signed WhatsApp message from a phone that is not linked to a customer receives a fixed pt-BR support reply and does not create a chat session.
 
 ## Sub-features
 
@@ -10,7 +10,7 @@ A correctly signed WhatsApp message from a phone that is not linked to an active
 ## How to get to it (user POV)
 
 - Twilio delivers `POST /v1/whatsapp/webhook` with `From=whatsapp:+<unlinked E.164>` and any `Body`, with a valid `X-Twilio-Signature`.
-- Locally, the same path is exercised with `post-webhook.sh` using a phone that has no `usuario_whatsapp` row (or `active = false`).
+- Locally, the same path is exercised with `post-webhook.sh` using a phone that has no `usuario_whatsapp` row.
 
 ## Driving it with curl
 

@@ -75,13 +75,13 @@ You should see `usuario`, `usuario_whatsapp`, `colmeia`, and the other baseline 
 
 #### 3. Seed a known customer
 
-The lookup matches `usuario_whatsapp.phone_number` exactly in E.164 with a leading `+`, and requires `active = true`. Use the WhatsApp number you will message from (after joining the sandbox):
+The lookup matches `usuario_whatsapp.phone_number` exactly in E.164 with a leading `+`. Use the WhatsApp number you will message from (after joining the sandbox):
 
 ```bash
 docker exec -it bombus-postgres psql -U bombus_usr -d bombus -c \
-"INSERT INTO usuario (id, email, password_hash) VALUES (1, 'you@example.com', 'x');
- INSERT INTO usuario_whatsapp (usuario_id, phone_number, display_name, active)
- VALUES (1, '+55XXXXXXXXXXX', 'Seu Nome', true);"
+"INSERT INTO usuario (id, nome) VALUES (1, 'Seu Nome');
+ INSERT INTO usuario_whatsapp (usuario_id, phone_number, display_name)
+ VALUES (1, '+55XXXXXXXXXXX', 'Seu Nome');"
 ```
 
 Replace `+55XXXXXXXXXXX` with your number. Omit this step (or use a different number) to test the "not linked" reply.
@@ -109,10 +109,10 @@ From WhatsApp, send `join <your-sandbox-code>` to the sandbox number (e.g. `+141
 
 | Scenario | Reply |
 |----------|--------|
-| Seeded, active number, first message such as `oi` or `ajuda` | An agent-written pt-BR greeting with a one- or two-sentence overview of what the bot can do (the reply is model-generated, so wording varies) |
-| Seeded, active number, e.g. `quantas colmeias eu tenho?` | An agent-written pt-BR answer based on tool results (for a user with no hives, expect a count of 0) |
-| Seeded, active number, agent failure (OpenAI error/timeout, blank reply, too many tool rounds) | `Desculpe, não consegui processar sua mensagem agora. Posso detalhar uma colmeia, ver histórico de visitas, cadastrar, registrar visita, marcar perdida ou vendida, excluir e contar suas colmeias.` |
-| Unknown or inactive number | `Não encontrei uma conta vinculada a este número. Por favor, entre em contato com o suporte.` |
+| Seeded number, first message such as `oi` or `ajuda` | An agent-written pt-BR greeting with a one- or two-sentence overview of what the bot can do (the reply is model-generated, so wording varies) |
+| Seeded number, e.g. `quantas colmeias eu tenho?` | An agent-written pt-BR answer based on tool results (for a user with no hives, expect a count of 0) |
+| Seeded number, agent failure (OpenAI error/timeout, blank reply, too many tool rounds) | `Desculpe, não consegui processar sua mensagem agora. Posso detalhar uma colmeia, ver histórico de visitas, cadastrar, registrar visita, marcar perdida ou vendida, excluir e contar suas colmeias.` |
+| Unknown number | `Não encontrei uma conta vinculada a este número. Por favor, entre em contato com o suporte.` |
 
 To create hives for a seeded user you also need a meliponário and a membership row (`meliponario` + `meliponario_membro`); the bot does not create them. Example (user id 1 from step 3):
 
@@ -130,12 +130,17 @@ See [docs/data-model.md](docs/data-model.md).
 |---------|----------------|
 | `relation "usuario" does not exist` when seeding | Schema not created yet — start the app first (step 1), then seed (step 3). |
 | HTTP 403 from webhook | `TWILIO_PUBLIC_BASE_URL` or `TWILIO_AUTH_TOKEN` does not match Twilio — check ngrok URL (full host, `https`, no trailing slash) and auth token. Inspect requests at `http://127.0.0.1:4040`. |
-| Always "not linked" | `phone_number` in DB does not exactly match Twilio's `From` after stripping `whatsapp:` — must be E.164 with `+`, and `active = true`. |
+| Always "not linked" | `phone_number` in DB does not exactly match Twilio's `From` after stripping `whatsapp:` — must be E.164 with `+`. |
 | App won't start | Empty DB with `FLYWAY_ENABLED=false` and `ddl-auto=validate` — enable Flyway or apply migrations another way. |
 
 Quick sanity check without WhatsApp: `curl -X POST http://localhost:8080/v1/whatsapp/webhook` (unsigned) should return 403 (missing signature; only POST is mapped, so a GET would not reach the check), confirming the endpoint is up.
 
 **Note:** `docker compose down -v` wipes the database; boot the app again and re-seed before retesting.
+
+## Release notes
+
+- V10 (phone-only accounts) drops `usuario.email`, `usuario.password_hash` and `usuario_whatsapp.active` irreversibly, and deletes inactive WhatsApp links. Back up prod, and before deploying run `SELECT count(*) FROM usuario_whatsapp WHERE active = false` to see how many links will be removed.
+- `meliponario.address` is nullable since V10, so the map snapshot `address` may be `null`: the map frontend must accept `address: null`.
 
 ## Code structure
 
