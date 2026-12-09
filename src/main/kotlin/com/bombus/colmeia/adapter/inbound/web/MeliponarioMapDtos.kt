@@ -15,7 +15,7 @@ data class MeliponarioMapResponse(
     @Schema(
         example = "Estrada do Mel 123, São Paulo - SP",
         description = "Free-text farm address from meliponario.address; null when the yard has no address",
-        nullable = true,
+        types = ["string", "null"],
     )
     val address: String?,
     @Schema(example = "2026-10-15T12:00:00Z")
