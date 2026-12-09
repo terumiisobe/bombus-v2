@@ -2,6 +2,7 @@ package com.bombus.chatbot.adapter.outbound.external
 
 import com.bombus.chatbot.domain.AgentCompletion
 import com.bombus.chatbot.domain.AgentMessage
+import com.bombus.chatbot.domain.AgentProfile
 import com.bombus.chatbot.domain.AssistantToolCall
 import com.bombus.chatbot.domain.ToolDefinition
 import com.bombus.chatbot.domain.ToolResultMessage
@@ -55,7 +56,7 @@ class OpenAiConversationAdapterTest {
     fun `complete request includes tools and system prompt rules`() {
         enqueueFinalReply("Você tem 3 colmeias.")
 
-        val result = adapter.complete(listOf(AgentMessage.User("quantas colmeias?")), tools)
+        val result = adapter.complete(AgentProfile.Customer, listOf(AgentMessage.User("quantas colmeias?")), tools)
 
         assertThat(result).isEqualTo(AgentCompletion.FinalReply("Você tem 3 colmeias."))
 
@@ -91,7 +92,7 @@ class OpenAiConversationAdapterTest {
     fun `system prompt forbids Markdown bold in create and detail replies`() {
         enqueueFinalReply("Colmeia cadastrada: código 12, mandacaia.")
 
-        adapter.complete(listOf(AgentMessage.User("cadastrar")), tools)
+        adapter.complete(AgentProfile.Customer, listOf(AgentMessage.User("cadastrar")), tools)
 
         val system = objectMapper.readTree(server.takeRequest().body.readUtf8())
             .path("messages").path(0).path("content").asText()
@@ -110,7 +111,7 @@ class OpenAiConversationAdapterTest {
     fun `system prompt forbids helpful closers and requires first-turn capability overview`() {
         enqueueFinalReply("Oi! Posso listar, cadastrar, registrar visitas e contar suas colmeias.")
 
-        adapter.complete(listOf(AgentMessage.User("oi")), tools)
+        adapter.complete(AgentProfile.Customer, listOf(AgentMessage.User("oi")), tools)
 
         val system = objectMapper.readTree(server.takeRequest().body.readUtf8())
             .path("messages").path(0).path("content").asText()
@@ -172,7 +173,7 @@ class OpenAiConversationAdapterTest {
             """.trimIndent(),
         )
 
-        val result = adapter.complete(listOf(AgentMessage.User("quantas estáveis?")), tools)
+        val result = adapter.complete(AgentProfile.Customer, listOf(AgentMessage.User("quantas estáveis?")), tools)
 
         assertThat(result).isEqualTo(
             AgentCompletion.ToolCalls(
@@ -192,6 +193,7 @@ class OpenAiConversationAdapterTest {
         enqueueFinalReply("Zero estáveis; outras colmeias podem existir.")
 
         adapter.complete(
+            AgentProfile.Customer,
             listOf(
                 AgentMessage.User("quantas estáveis por espécie?"),
                 AgentMessage.Assistant(
@@ -232,7 +234,7 @@ class OpenAiConversationAdapterTest {
     fun `complete returns Failed when the model call fails`() {
         server.enqueue(MockResponse().setResponseCode(500))
 
-        val result = adapter.complete(listOf(AgentMessage.User("oi")), tools)
+        val result = adapter.complete(AgentProfile.Customer, listOf(AgentMessage.User("oi")), tools)
 
         assertThat(result).isInstanceOf(AgentCompletion.Failed::class.java)
     }
@@ -241,7 +243,7 @@ class OpenAiConversationAdapterTest {
     fun `complete returns Failed when content is blank and there are no tool calls`() {
         enqueueFinalReply("   ")
 
-        val result = adapter.complete(listOf(AgentMessage.User("oi")), tools)
+        val result = adapter.complete(AgentProfile.Customer, listOf(AgentMessage.User("oi")), tools)
 
         assertThat(result).isEqualTo(AgentCompletion.Failed("blank_content"))
     }

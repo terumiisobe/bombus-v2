@@ -3,6 +3,7 @@ package com.bombus.chatbot.adapter.outbound.external
 import com.bombus.chatbot.application.port.outbound.ConversationAiPort
 import com.bombus.chatbot.domain.AgentCompletion
 import com.bombus.chatbot.domain.AgentMessage
+import com.bombus.chatbot.domain.AgentProfile
 import com.bombus.chatbot.domain.AssistantToolCall
 import com.bombus.chatbot.domain.ToolDefinition
 import com.bombus.config.OpenAiProperties
@@ -16,13 +17,17 @@ class OpenAiConversationAdapter(
     private val properties: OpenAiProperties,
 ) : ConversationAiPort {
 
-    override fun complete(messages: List<AgentMessage>, tools: List<ToolDefinition>): AgentCompletion {
+    override fun complete(
+        profile: AgentProfile,
+        messages: List<AgentMessage>,
+        tools: List<ToolDefinition>,
+    ): AgentCompletion {
         val request = ChatCompletionRequest(
             model = properties.model,
             temperature = 0.0,
             tools = tools.map { it.toOpenAiTool() }.takeIf { it.isNotEmpty() },
             messages = buildList {
-                add(ChatMessage(role = "system", content = SYSTEM_PROMPT))
+                add(ChatMessage(role = "system", content = profile.systemPrompt()))
                 messages.forEach { add(it.toApiMessage()) }
             },
         )
@@ -54,6 +59,11 @@ class OpenAiConversationAdapter(
             AgentCompletion.Failed(ex.message ?: "openai_error")
         }
     }
+
+    private fun AgentProfile.systemPrompt(): String =
+        when (this) {
+            AgentProfile.Customer -> SYSTEM_PROMPT
+        }
 
     private fun post(request: ChatCompletionRequest): ChatCompletionResponse? =
         restClient.post()

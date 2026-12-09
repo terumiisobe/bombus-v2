@@ -2,6 +2,7 @@ package com.bombus.chatbot.application.port.outbound
 
 import com.bombus.chatbot.domain.AgentCompletion
 import com.bombus.chatbot.domain.AgentMessage
+import com.bombus.chatbot.domain.AgentProfile
 import com.bombus.chatbot.domain.ToolDefinition
 
 /**
@@ -11,5 +12,5 @@ import com.bombus.chatbot.domain.ToolDefinition
  */
 interface ConversationAiPort {
 
-    fun complete(messages: List<AgentMessage>, tools: List<ToolDefinition>): AgentCompletion
+    fun complete(profile: AgentProfile, messages: List<AgentMessage>, tools: List<ToolDefinition>): AgentCompletion
 }

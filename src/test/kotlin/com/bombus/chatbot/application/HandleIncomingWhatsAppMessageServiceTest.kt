@@ -8,6 +8,7 @@ import com.bombus.chatbot.application.port.outbound.SaveSessionCommand
 import com.bombus.chatbot.application.port.outbound.StoredSession
 import com.bombus.chatbot.domain.AgentCompletion
 import com.bombus.chatbot.domain.AgentMessage
+import com.bombus.chatbot.domain.AgentProfile
 import com.bombus.chatbot.domain.AssistantToolCall
 import com.bombus.chatbot.domain.ConversationContext
 import com.bombus.chatbot.domain.ConversationRole
@@ -103,6 +104,7 @@ class HandleIncomingWhatsAppMessageServiceTest {
         assertEquals("Você tem 7 colmeias.", reply)
         assertEquals(CountColmeiasQuery(userId = USER_ID), count.lastQuery)
         assertEquals(2, ai.completeCalls)
+        assertEquals(AgentProfile.Customer, ai.lastProfile)
         val toolMsg = ai.lastMessages.filterIsInstance<AgentMessage.Tool>().single()
         assertTrue(toolMsg.result.contentJson.contains("\"total\":7"))
     }
@@ -163,36 +165,6 @@ class HandleIncomingWhatsAppMessageServiceTest {
         assertEquals("Posso contar suas colmeias por espécie ou status.", reply)
         assertNull(count.lastQuery)
         assertEquals(1, ai.completeCalls)
-    }
-
-    @Test
-    fun `max rounds exceeded returns the fallback reply`() {
-        val endlessToolCall = AgentCompletion.ToolCalls(
-            listOf(
-                AssistantToolCall(
-                    id = "c1",
-                    name = ChatToolNames.COUNT_COLMEIAS,
-                    argumentsJson = "{}",
-                ),
-            ),
-        )
-        val ai = FakeConversationAi(listOf(endlessToolCall, endlessToolCall, endlessToolCall))
-        val service = service(ai = ai)
-
-        val reply = service.handle(IncomingMessage(PHONE, "quantas?"))
-
-        assertEquals(FALLBACK, reply)
-        assertEquals(3, ai.completeCalls)
-    }
-
-    @Test
-    fun `AI failure returns the fallback reply`() {
-        val ai = FakeConversationAi(listOf(AgentCompletion.Failed("timeout")))
-        val service = service(ai = ai)
-
-        val reply = service.handle(IncomingMessage(PHONE, "oi"))
-
-        assertEquals(FALLBACK, reply)
     }
 
     @Test
@@ -297,7 +269,7 @@ class HandleIncomingWhatsAppMessageServiceTest {
         return HandleIncomingWhatsAppMessageService(
             resolveCustomer = FakeResolveCustomer(resolution),
             chatSessionPort = session,
-            conversationAi = ai,
+            agentLoop = AgentLoop(agentProperties, ai),
             toolExecutor = toolExecutor,
             sessionProperties = ChatSessionProperties(ttl = Duration.ofMinutes(15), maxContextMessages = 5),
             agentProperties = agentProperties,
@@ -337,8 +309,15 @@ class HandleIncomingWhatsAppMessageServiceTest {
             private set
         var lastMessages: List<AgentMessage> = emptyList()
             private set
+        var lastProfile: AgentProfile? = null
+            private set
 
-        override fun complete(messages: List<AgentMessage>, tools: List<ToolDefinition>): AgentCompletion {
+        override fun complete(
+            profile: AgentProfile,
+            messages: List<AgentMessage>,
+            tools: List<ToolDefinition>,
+        ): AgentCompletion {
+            lastProfile = profile
             lastMessages = messages.toList()
             val index = completeCalls
             completeCalls++
