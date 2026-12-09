@@ -13,6 +13,7 @@ sealed class ColmeiaCommandError(message: String) : Exception(message) {
     class AmbiguousDisposition(statusNames: List<String>) : ColmeiaCommandError(
         "Code matches colmeias with statuses ${statusNames.joinToString()}. No hive was changed or deleted.",
     )
+    class InvalidMeliponarioName : ColmeiaCommandError("Meliponário name must be 1-50 characters")
     class CodeTaken : ColmeiaCommandError("Code already in use in this meliponário")
     class UnknownSpecies : ColmeiaCommandError("Unknown speciesId")
     class UnknownStatus : ColmeiaCommandError("Unknown statusId")
