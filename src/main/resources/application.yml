@@ -34,6 +34,11 @@ chatbot:
   agent:
     # Max model complete() rounds per WhatsApp turn (tool calls + final reply).
     max-tool-rounds: ${CHATBOT_AGENT_MAX_TOOL_ROUNDS:3}
+  onboarding:
+    # Messages per unregistered number per calendar day in cap-zone; past it, fixed reply and no LLM call.
+    daily-message-cap: ${CHATBOT_ONBOARDING_DAILY_MESSAGE_CAP:30}
+    cap-zone: ${CHATBOT_ONBOARDING_CAP_ZONE:America/Sao_Paulo}
+    knowledge-path: onboarding/conhecimento-bombus.md
 
 openai:
   api-key: ${OPENAI_API_KEY}

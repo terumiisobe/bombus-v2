@@ -6,6 +6,7 @@ import com.bombus.chatbot.application.port.outbound.ConversationAiPort
 import com.bombus.chatbot.domain.AgentCompletion
 import com.bombus.chatbot.domain.AgentMessage
 import com.bombus.chatbot.domain.AgentProfile
+import com.bombus.chatbot.domain.AssistantToolCall
 import com.bombus.chatbot.domain.ToolDefinition
 import com.bombus.config.BombusApplication
 import org.assertj.core.api.Assertions.assertThat
@@ -51,6 +52,7 @@ class ChatTurnTransactionBoundaryIntegrationTest {
     private lateinit var ai: TransactionRecordingAi
 
     private var usuarioId = 0L
+    private var registeredUserId: Long? = null
 
     @BeforeEach
     fun seed() {
@@ -68,6 +70,14 @@ class ChatTurnTransactionBoundaryIntegrationTest {
 
     @AfterEach
     fun cleanUp() {
+        jdbc.update("DELETE FROM sessao_onboarding WHERE phone_number = ?", UNKNOWN_PHONE)
+        registeredUserId?.let { id ->
+            jdbc.update("DELETE FROM sessao_chat WHERE usuario_whatsapp_id IN (SELECT id FROM usuario_whatsapp WHERE usuario_id = ?)", id)
+            jdbc.update("DELETE FROM usuario_whatsapp WHERE usuario_id = ?", id)
+            jdbc.update("DELETE FROM meliponario WHERE owner_id = ?", id)
+            jdbc.update("DELETE FROM usuario WHERE id = ?", id)
+            registeredUserId = null
+        }
         jdbc.update(
             "DELETE FROM sessao_chat WHERE usuario_whatsapp_id IN (SELECT id FROM usuario_whatsapp WHERE usuario_id = ?)",
             usuarioId,
@@ -94,19 +104,75 @@ class ChatTurnTransactionBoundaryIntegrationTest {
     }
 
     @Test
-    fun `unknown number gets the not-linked message and never reaches the model`() {
+    fun `onboarding turn calls the model with no transaction open`() {
+        ai.script += AgentCompletion.FinalReply("Olá, sou o Bombus")
+
         val reply = useCase.handle(IncomingMessage(UNKNOWN_PHONE, "oi"))
 
-        assertThat(reply).isEqualTo(
-            "Não encontrei uma conta vinculada a este número. Por favor, entre em contato com o suporte.",
+        assertThat(reply).isEqualTo("Olá, sou o Bombus")
+        assertThat(ai.transactionStates).containsExactly(false)
+        assertThat(ai.profiles.single()).isInstanceOf(AgentProfile.Prospect::class.java)
+    }
+
+    @Test
+    fun `onboarding registration commits all rows`() {
+        jdbc.update(
+            """
+            INSERT INTO sessao_onboarding (phone_number, conversation_context, last_message_at, expires_at, draft_nome, draft_meliponario_nome, draft_proposed_at, counter_day, message_count)
+            VALUES (?, '[]'::jsonb, now(), now() + interval '10 minutes', 'Maria', 'Flor do Mato', now() - interval '1 minute', current_date, 1)
+            """.trimIndent(),
+            UNKNOWN_PHONE,
         )
-        assertThat(ai.transactionStates).isEmpty()
+        ai.script += AgentCompletion.ToolCalls(
+            listOf(
+                AssistantToolCall(
+                    "c1",
+                    ChatToolNames.REGISTER_ACCOUNT,
+                    """{"name":"Maria","meliponarioName":"Flor do Mato","confirmed":true}""",
+                ),
+            ),
+        )
+
+        val reply = useCase.handle(IncomingMessage(UNKNOWN_PHONE, "sim"))
+
+        assertThat(reply).isEqualTo(OnboardingReplies.welcome("Maria", "Flor do Mato"))
+        assertThat(ai.transactionStates).containsExactly(false)
+        val userId = jdbc.queryForObject(
+            "SELECT usuario_id FROM usuario_whatsapp WHERE phone_number = ?",
+            Long::class.java,
+            UNKNOWN_PHONE,
+        )!!
+        registeredUserId = userId
+        assertThat(jdbc.queryForObject("SELECT nome FROM usuario WHERE id = ?", String::class.java, userId)).isEqualTo("Maria")
+        assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM meliponario m JOIN meliponario_membro mb ON mb.meliponario_id = m.id WHERE mb.usuario_id = ? AND m.name = 'Flor do Mato'",
+                Int::class.java,
+                userId,
+            ),
+        ).isEqualTo(1)
+        assertThat(
+            jdbc.queryForObject("SELECT COUNT(*) FROM sessao_onboarding WHERE phone_number = ?", Int::class.java, UNKNOWN_PHONE),
+        ).isZero()
+        assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sessao_chat s JOIN usuario_whatsapp w ON w.id = s.usuario_whatsapp_id WHERE w.usuario_id = ?",
+                Int::class.java,
+                userId,
+            ),
+        ).isEqualTo(1)
     }
 
     class TransactionRecordingAi : ConversationAiPort {
         val transactionStates: MutableList<Boolean> = java.util.Collections.synchronizedList(mutableListOf())
+        val profiles: MutableList<AgentProfile> = java.util.Collections.synchronizedList(mutableListOf())
+        val script: MutableList<AgentCompletion> = java.util.Collections.synchronizedList(mutableListOf())
 
-        fun reset() = transactionStates.clear()
+        fun reset() {
+            transactionStates.clear()
+            profiles.clear()
+            script.clear()
+        }
 
         override fun complete(
             profile: AgentProfile,
@@ -114,7 +180,8 @@ class ChatTurnTransactionBoundaryIntegrationTest {
             tools: List<ToolDefinition>,
         ): AgentCompletion {
             transactionStates += TransactionSynchronizationManager.isActualTransactionActive()
-            return AgentCompletion.FinalReply("ok")
+            profiles += profile
+            return if (script.isEmpty()) AgentCompletion.FinalReply("ok") else script.removeAt(0)
         }
     }
 

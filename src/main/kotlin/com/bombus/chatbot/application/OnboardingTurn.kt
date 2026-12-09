@@ -18,6 +18,10 @@ class OnboardingTurn(
     var draft: RegistrationDraft? = loadedDraft
     var registered: RegisteredAccount? = null
     var alreadyRegistered: Boolean = false
+
+    /** Set when a register_account call ended with needs_confirmation / registration_failed (for the turn log). */
+    var needsConfirmation: Boolean = false
+    var registrationFailed: Boolean = false
 }
 
 /** Deletes the onboarding row of [phone] in its own short transaction. */

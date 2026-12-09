@@ -58,6 +58,7 @@ class OnboardingToolExecutor(
         }
 
         turn.draft = RegistrationDraft(registration, turn.now)
+        turn.needsConfirmation = true
         return continueWith(
             call,
             mapOf(
@@ -94,6 +95,7 @@ class OnboardingToolExecutor(
             ToolStep.Finish(OnboardingReplies.ALREADY_REGISTERED)
         } catch (ex: Exception) {
             log.warn("register_account failed phone={} error={}", turn.phone.masked(), ex::class.simpleName)
+            turn.registrationFailed = true
             continueWith(call, mapOf("error" to "registration_failed"))
         }
     }

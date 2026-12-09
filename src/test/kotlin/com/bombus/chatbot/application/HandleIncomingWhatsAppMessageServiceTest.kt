@@ -1,5 +1,6 @@
 package com.bombus.chatbot.application
 
+import com.bombus.chatbot.application.port.inbound.HandleProspectMessageUseCase
 import com.bombus.chatbot.application.port.inbound.IncomingMessage
 import com.bombus.chatbot.application.port.inbound.ResolveCustomerUseCase
 import com.bombus.chatbot.application.port.outbound.ChatSessionPort
@@ -15,6 +16,7 @@ import com.bombus.chatbot.domain.ConversationRole
 import com.bombus.chatbot.domain.ConversationTurn
 import com.bombus.chatbot.domain.Customer
 import com.bombus.chatbot.domain.CustomerResolution
+import com.bombus.chatbot.domain.PhoneNumber
 import com.bombus.chatbot.domain.ToolDefinition
 import com.bombus.colmeia.application.port.inbound.CountColmeiasQuery
 import com.bombus.colmeia.application.port.inbound.CountColmeiasUseCase
@@ -70,14 +72,25 @@ class HandleIncomingWhatsAppMessageServiceTest {
     )
 
     @Test
-    fun `not-linked sender returns the support message and persists no session`() {
+    fun `not-linked sender is handed to onboarding`() {
         val session = RecordingSessionPort()
-        val service = service(resolution = CustomerResolution.NotLinked, session = session)
+        val prospect = RecordingProspect("resposta do onboarding")
+        val ai = FakeConversationAi(emptyList())
+        val service = service(
+            resolution = CustomerResolution.NotLinked,
+            session = session,
+            ai = ai,
+            prospect = prospect,
+        )
+        val message = IncomingMessage(PHONE, "oi")
 
-        val reply = service.handle(IncomingMessage(PHONE, "oi"))
+        val reply = service.handle(message)
 
-        assertTrue(reply.contains("entre em contato com o suporte"))
+        assertEquals("resposta do onboarding", reply)
+        assertEquals(PhoneNumber(PHONE), prospect.phone)
+        assertEquals(message, prospect.message)
         assertNull(session.saved)
+        assertEquals(0, ai.completeCalls)
     }
 
     @Test
@@ -251,6 +264,7 @@ class HandleIncomingWhatsAppMessageServiceTest {
         session: ChatSessionPort = RecordingSessionPort(),
         ai: ConversationAiPort = FakeConversationAi(listOf(AgentCompletion.FinalReply("ok"))),
         count: CountColmeiasUseCase = RecordingCount(),
+        prospect: HandleProspectMessageUseCase = RecordingProspect("prospect"),
     ): HandleIncomingWhatsAppMessageService {
         val toolExecutor = ChatToolExecutor(
             countColmeias = count,
@@ -277,7 +291,19 @@ class HandleIncomingWhatsAppMessageServiceTest {
         return HandleIncomingWhatsAppMessageService(
             resolveCustomer = FakeResolveCustomer(resolution),
             linkedTurn = linkedTurn,
+            prospectHandler = prospect,
         )
+    }
+
+    private class RecordingProspect(private val reply: String) : HandleProspectMessageUseCase {
+        var phone: PhoneNumber? = null
+        var message: IncomingMessage? = null
+
+        override fun handle(phone: PhoneNumber, message: IncomingMessage): String {
+            this.phone = phone
+            this.message = message
+            return reply
+        }
     }
 
     private class FakeResolveCustomer(private val resolution: CustomerResolution) : ResolveCustomerUseCase {
