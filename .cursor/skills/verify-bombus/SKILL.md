@@ -65,7 +65,7 @@ set -a && source .cursor/skills/verify-bombus/runs/$(cat .cursor/skills/verify-b
 # Health
 curl -fsS "$BASE_URL/health"
 
-# Signed webhook (not-linked / help / count recipes live in features/)
+# Signed webhook (onboarding / help / count recipes live in features/)
 .cursor/skills/verify-bombus/scripts/post-webhook.sh \
   --from '+15550009999' \
   --body 'oi' \
@@ -116,7 +116,7 @@ All under `.cursor/skills/verify-bombus/scripts/` (executable):
 | `cleanup.sh` | Tear down this run’s app (+ compose if we started it); keep artifacts |
 | `sign-twilio.py` | `python3 sign-twilio.py --auth-token T --url URL --param From=… --param Body=…` → signature on stdout |
 | `post-webhook.sh` | Signed `POST /v1/whatsapp/webhook`; needs `BASE_URL`, `TWILIO_AUTH_TOKEN`, `TWILIO_PUBLIC_BASE_URL`; `--param Key=Value` (repeatable) adds signed extra form fields, e.g. `Latitude`/`Longitude` for a location pin (use `--body ''` for caption-less pins) |
-| `smoke.sh` | One-shot launch → doctor → health, signature-reject, not-linked → cleanup (always, via trap); prints a PASS/FAIL table, exits non-zero on any FAIL. Needs `.env.verify` + Docker/Postgres like `launch.sh`; logs under `artifacts/smoke/` |
+| `smoke.sh` | One-shot launch → doctor → health, signature-reject, onboarding → cleanup (always, via trap); prints a PASS/FAIL table, exits non-zero on any FAIL. Needs `.env.verify` + Docker/Postgres like `launch.sh`; logs under `artifacts/smoke/` |
 | `openai-stub.py` | Fake OpenAI chat-completions server (`python3 openai-stub.py [port]`, point `OPENAI_BASE_URL` at it); emits a tool call per chat tool. Prospect requests (tools == exactly `register_account`) are answered first: `nome X meliponario Y` -> `register_account` (plus `confirmed=true` when the text has `confirmo`), otherwise `Stub onboarding. base=sim|nao ferramentas=...`. `OpenAiStubToolCoverageTest` fails when a tool in `ChatToolNames` has no `tool_call("<name>", ...)` here |
 
 Example signature-only:
@@ -138,4 +138,4 @@ python3 .cursor/skills/verify-bombus/scripts/sign-twilio.py \
 
 ## Feature map
 
-Read `features/README.md`, then drive one mapped feature per proof. Start with `health` or `webhook-signature-reject` when validating the skill itself; use `webhook-not-linked` / linked recipes for bot behavior.
+Read `features/README.md`, then drive one mapped feature per proof. Start with `health` or `webhook-signature-reject` when validating the skill itself; use `webhook-onboarding` / linked recipes for bot behavior.

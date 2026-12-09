@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-shot smoke: launch -> doctor -> deterministic checks (no seeded user needed) -> cleanup.
-# Checks: health, signature-reject, not-linked. Cleanup always runs (trap).
+# Checks: health, signature-reject, onboarding. Cleanup always runs (trap).
 # Prints a PASS/FAIL table and exits non-zero if any step FAILs.
 #
 # Needs the same preconditions as launch.sh (.env.verify, Java 21, Maven, Postgres/Docker).
@@ -100,13 +100,13 @@ else
   record signature-reject FAIL "expected 403, got ${CODE}"
 fi
 
-# 5. not-linked (valid signature, unknown phone -> fixed support reply)
+# 5. onboarding (valid signature, unknown phone -> onboarding agent; stub reply, or the prospect fallback when OpenAI is a fake key)
 "${SCRIPTS}/post-webhook.sh" --from '+15550009999' --body 'oi' \
-  --out "${ARTIFACTS}/not-linked.xml" --headers "${ARTIFACTS}/not-linked.headers.txt" \
-  >/dev/null 2>"${ARTIFACTS}/not-linked.stderr" || true
-if grep -q 'HTTP 200' "${ARTIFACTS}/not-linked.stderr" \
-  && grep -q 'Não encontrei uma conta vinculada a este número' "${ARTIFACTS}/not-linked.xml" 2>/dev/null; then
-  record not-linked PASS "HTTP 200 + support reply"
+  --out "${ARTIFACTS}/onboarding.xml" --headers "${ARTIFACTS}/onboarding.headers.txt" \
+  >/dev/null 2>"${ARTIFACTS}/onboarding.stderr" || true
+if grep -q 'HTTP 200' "${ARTIFACTS}/onboarding.stderr" \
+  && grep -qE 'Stub onboarding\. base=sim|Desculpe, não consegui processar sua mensagem agora' "${ARTIFACTS}/onboarding.xml" 2>/dev/null; then
+  record onboarding PASS "HTTP 200 + onboarding reply"
 else
-  record not-linked FAIL "see artifacts/smoke/not-linked.*"
+  record onboarding FAIL "see artifacts/smoke/onboarding.*"
 fi
