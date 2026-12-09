@@ -33,6 +33,17 @@ rewritten. One PR, steps S1-S10 (plus S2b) and verify gate G1.
 |---|---|---|---|
 | S1-S10, S2b (+G1) | see plan section 6 | see branch claude/focused-fermat-fg8y3b | [#40](https://github.com/terumiisobe/bombus-v2/pull/40) |
 
+## whatsapp-onboarding.txt (plan exists, not implemented)
+
+Onboarding for unregistered WhatsApp numbers: grounded Q&A from a pt-BR knowledge doc, self-registration (name +
+meliponário name, confirmed, atomic), daily message cap, phone-only accounts (V10 drops `usuario.email`/`password_hash`,
+adds `nome`; `meliponario.address` nullable, map API returns `address: null`), `sessao_onboarding` (V11). One PR,
+steps S1-S15 plus verify gate G1.
+
+| Step | What | Commits | PR |
+|---|---|---|---|
+| S1-S15 (+G1) | see plan section 6 | TBD | TBD |
+
 ## Later work (no plan document committed)
 
 Ids below come from commit subjects; names of the originating plans are TBD (not in the repo).
