@@ -4,9 +4,9 @@ import com.bombus.chatbot.domain.Customer
 import com.bombus.chatbot.domain.PhoneNumber
 
 /**
- * Driven (outbound) port: looks up the active WhatsApp link for a phone number.
+ * Driven (outbound) port: looks up the WhatsApp link for a phone number.
  *
- * Returns the mapped [Customer], or `null` when there is no active link for the number.
+ * Returns the mapped [Customer], or `null` when there is no link for the number.
  * Read-only by contract — implementations must not mutate the link.
  */
 interface WhatsAppUserLookupPort {

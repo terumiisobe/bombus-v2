@@ -32,7 +32,7 @@ class FlywayMigrationIntegrationTest {
             String::class.java,
         )
 
-        assertThat(applied).contains("1", "2", "3", "4", "5", "6", "7", "8", "9")
+        assertThat(applied).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
     }
 
     @Test
@@ -70,6 +70,47 @@ class FlywayMigrationIntegrationTest {
             Long::class.java,
         )
         assertThat(check).isEqualTo(1L)
+    }
+
+    @Test
+    fun `usuario is phone-only after V10`() {
+        val columns = jdbcTemplate.queryForList(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'usuario'",
+            String::class.java,
+        )
+        assertThat(columns).contains("id", "nome", "created_at", "updated_at")
+        assertThat(columns).doesNotContain("email", "password_hash")
+
+        val nome = jdbcTemplate.queryForMap(
+            """
+            SELECT is_nullable, character_maximum_length FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'usuario' AND column_name = 'nome'
+            """.trimIndent(),
+        )
+        assertThat(nome["is_nullable"]).isEqualTo("YES")
+        assertThat(nome["character_maximum_length"]).isEqualTo(100)
+    }
+
+    @Test
+    fun `usuario_whatsapp has no active column after V10`() {
+        val columns = jdbcTemplate.queryForList(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'usuario_whatsapp'",
+            String::class.java,
+        )
+        assertThat(columns).contains("id", "usuario_id", "phone_number")
+        assertThat(columns).doesNotContain("active")
+    }
+
+    @Test
+    fun `meliponario address is nullable after V10`() {
+        val nullable = jdbcTemplate.queryForObject(
+            """
+            SELECT is_nullable FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'meliponario' AND column_name = 'address'
+            """.trimIndent(),
+            String::class.java,
+        )
+        assertThat(nullable).isEqualTo("YES")
     }
 
     @Test

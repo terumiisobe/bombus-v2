@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional
 
 /**
  * Resolves an inbound phone number to a customer. Validation of the number shape lives in
- * the [PhoneNumber] value object; a missing/inactive link surfaces as [CustomerResolution.NotLinked].
+ * the [PhoneNumber] value object; a missing link surfaces as [CustomerResolution.NotLinked].
  */
 @Service
 @Transactional(readOnly = true)

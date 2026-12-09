@@ -43,9 +43,9 @@ class SessaoChatAdapterIntegrationTest {
 
     @BeforeEach
     fun seed() {
-        jdbcTemplate.update("INSERT INTO usuario (id, email, password_hash) VALUES (?, ?, ?)", USER_ID, "o@x.test", "h")
+        jdbcTemplate.update("INSERT INTO usuario (id, nome) VALUES (?, ?)", USER_ID, "o@x.test")
         jdbcTemplate.update(
-            "INSERT INTO usuario_whatsapp (id, usuario_id, phone_number, active) VALUES (?, ?, ?, TRUE)",
+            "INSERT INTO usuario_whatsapp (id, usuario_id, phone_number) VALUES (?, ?, ?)",
             WHATSAPP_USER_ID,
             USER_ID,
             "+5511999999999",

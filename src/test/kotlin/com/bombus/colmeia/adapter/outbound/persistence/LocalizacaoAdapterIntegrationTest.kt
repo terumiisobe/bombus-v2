@@ -194,10 +194,10 @@ class LocalizacaoAdapterIntegrationTest {
         assertThat(latest["longitude"]).isNull()
     }
 
-    private fun insertUsuario(id: Long, email: String) {
+    private fun insertUsuario(id: Long, nome: String) {
         jdbcTemplate.update(
-            "INSERT INTO usuario (id, email, password_hash) VALUES (?, ?, ?)",
-            id, email, "h",
+            "INSERT INTO usuario (id, nome) VALUES (?, ?)",
+            id, nome,
         )
     }
 

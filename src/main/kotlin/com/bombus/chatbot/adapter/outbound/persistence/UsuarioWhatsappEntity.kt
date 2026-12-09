@@ -29,9 +29,6 @@ class UsuarioWhatsappEntity(
 
     @Column(name = "display_name")
     val displayName: String? = null,
-
-    @Column(name = "active", nullable = false)
-    val active: Boolean = true,
 ) {
 
     override fun equals(other: Any?): Boolean {
