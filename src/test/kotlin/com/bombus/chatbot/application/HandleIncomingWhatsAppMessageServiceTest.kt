@@ -266,14 +266,17 @@ class HandleIncomingWhatsAppMessageServiceTest {
             releaseColmeiaCode = NoopReleaseCode,
             objectMapper = objectMapper,
         )
-        return HandleIncomingWhatsAppMessageService(
-            resolveCustomer = FakeResolveCustomer(resolution),
+        val linkedTurn = LinkedCustomerTurnService(
             chatSessionPort = session,
             agentLoop = AgentLoop(agentProperties, ai),
             toolExecutor = toolExecutor,
             sessionProperties = ChatSessionProperties(ttl = Duration.ofMinutes(15), maxContextMessages = 5),
             agentProperties = agentProperties,
             clock = clock,
+        )
+        return HandleIncomingWhatsAppMessageService(
+            resolveCustomer = FakeResolveCustomer(resolution),
+            linkedTurn = linkedTurn,
         )
     }
 
